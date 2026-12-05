@@ -1,0 +1,28 @@
+@{
+    ViewData["Title"] = "Game";
+}
+<link rel="stylesheet" href="~/css/game.css" asp-append-version="true" />
+
+<h1>@ViewData["Title"]</h1>
+
+<p>遊びたいゲームを選んでください。</p>
+<div class="cards">
+    <a class="card" href="./orbit/index.html">
+        <div class="art orbit" aria-hidden="true"><i></i></div>
+        <div class="info"><span aria-hidden="true">↗</span><strong>Orbit Tap</strong>
+            <p>色が変わった瞬間にタップ。反応速度を測ろう。</p>
+        </div>
+    </a>
+    <a class="card" href="./echo/index.html">
+        <div class="art echo" aria-hidden="true"><i></i></div>
+        <div class="info"><span aria-hidden="true">↗</span><strong>Echo Tiles</strong>
+            <p>光ったタイルの順番を覚えて再現しよう。</p>
+        </div>
+    </a>
+    <a class="card" href="./meijowars_unityweb/index.html">
+        <img class="thumbnail" src="./image/ここ大事.png" alt="Orbit Tapのゲーム画面">
+        <div class="info"><span aria-hidden="true">↗</span><strong>Meijo Wars</strong>
+            <p>佐藤が作ったクソゲー。学部生の頃の作品なので許してください。操作方法とかも教えません。</p>
+        </div>
+    </a>
+</div>

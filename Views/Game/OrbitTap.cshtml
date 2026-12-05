@@ -1,0 +1,12 @@
+@{
+    ViewData["Title"] = "Orbit Tap";
+}
+<link rel="stylesheet" href="~/css/game.css" asp-append-version="true" />
+
+<h1>@ViewData["Title"]</h1>
+
+<p>色が変わった瞬間にタップ。反応速度を測ろう。</p>
+<section id="board"><button id="pad">スタート</button>
+    <p id="status" role="status"></p>
+</section>
+<script src="~/js/orbitTap.js"></script>

@@ -1,0 +1,15 @@
+@{
+    ViewData["Title"] = "Echo Tiles";
+}
+<link rel="stylesheet" href="~/css/game.css" asp-append-version="true" />
+
+<h1>@ViewData["Title"]</h1>
+
+<p>光ったタイルの順番を覚えて再現しよう。</p>
+<section id="board"><button id="start">スタート</button>
+<p></p>
+<div class="tiles"><button disabled>1</button><button disabled>2</button><button disabled>3</button><button
+    disabled>4</button></div>
+    <p id="status" role="status"></p>
+</section>
+<script src="~/js/echoTiles.js"></script>

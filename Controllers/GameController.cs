@@ -20,6 +20,10 @@ public class GameController : Controller
     {
         return View();
     }
+    public IActionResult MeijoWars()
+    {
+        return View();
+    }
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error()

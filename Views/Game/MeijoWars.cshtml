@@ -1,0 +1,17 @@
+@{
+    ViewData["Title"] = "MeijoWars";
+}
+<link rel="stylesheet" href="~/css/game.css" asp-append-version="true" />
+
+<a class="nav-link" asp-area="" asp-controller="Game" asp-action="Game">←ゲーム一覧へ</a>
+<h1>@ViewData["Title"]</h1>
+
+<p>クソゲー　苛烈な受験戦争を勝ち抜いて名城大学に合格しよう！</p>
+<p></p>
+<iframe src="/meijowars/index.html"
+        title="MeijoWarsのプレイ画面"
+        width="1280"
+        height="720"
+        style="display: block; width: 100%; max-width: 1280px; border: 0;"
+        allowfullscreen>
+</iframe>

@@ -1,0 +1,11 @@
+@{
+    ViewData["Title"] = "Movie Player";
+}
+<link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+
+<a class="nav-link" asp-area="" asp-controller="Game" asp-action="Game">←ゲーム一覧へ</a>
+<h1>@ViewData["Title"]</h1>
+
+<video controls playsinline preload="metadata"
+       src="@Url.Action("StreamVideo", "Movie")">
+</video>

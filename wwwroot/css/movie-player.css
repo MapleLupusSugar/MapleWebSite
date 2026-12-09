@@ -1,0 +1,13 @@
+.movie-room { max-width: 960px; margin: 0 auto; padding: 1rem 0 2rem; color: #202c35; }
+.movie-room a { color: #465867; text-underline-offset: .25em; }
+.movie-kicker { margin: 2rem 0 .35rem; color: #805239; font: 700 .76rem/1.4 monospace; letter-spacing: .15em; }
+.movie-room h1 { font-size: clamp(2rem, 6vw, 3.4rem); letter-spacing: -.045em; margin: 0 0 1rem; }
+.movie-stage { overflow: hidden; background: #17212b; color: #faf5ef; border-radius: 1rem; box-shadow: 0 12px 32px #17212b24; }
+.movie-stage video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #10151b; }
+.movie-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1.25rem; padding: 1rem; }
+.movie-tools[hidden] { display: none; }
+.movie-tools strong { margin-right: auto; }
+.movie-tools button, .movie-tools select { color: #fff; background: #293744; border: 1px solid #6f808e; border-radius: .5rem; padding: .45rem .7rem; font: inherit; }
+.movie-tools button:hover { background: #394c5c; }
+.movie-tools :focus-visible { outline: 3px solid #ffc694; outline-offset: 2px; }
+.movie-tools select { margin-left: .4rem; }

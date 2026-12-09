@@ -2,21 +2,7 @@
     ViewData["Title"] = "Movie Player";
 }
 <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-<style>
-    .movie-room { max-width: 960px; margin: 0 auto; padding: 1rem 0 2rem; color: #202c35; }
-    .movie-room a { color: #465867; text-underline-offset: .25em; }
-    .movie-kicker { margin: 2rem 0 .35rem; color: #805239; font: 700 .76rem/1.4 monospace; letter-spacing: .15em; }
-    .movie-room h1 { font-size: clamp(2rem, 6vw, 3.4rem); letter-spacing: -.045em; margin: 0 0 1rem; }
-    .movie-stage { overflow: hidden; background: #17212b; color: #faf5ef; border-radius: 1rem; box-shadow: 0 12px 32px #17212b24; }
-    .movie-stage video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #10151b; }
-    .movie-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1.25rem; padding: 1rem; }
-    .movie-tools[hidden] { display: none; }
-    .movie-tools strong { margin-right: auto; }
-    .movie-tools button, .movie-tools select { color: #fff; background: #293744; border: 1px solid #6f808e; border-radius: .5rem; padding: .45rem .7rem; font: inherit; }
-    .movie-tools button:hover { background: #394c5c; }
-    .movie-tools :focus-visible { outline: 3px solid #ffc694; outline-offset: 2px; }
-    .movie-tools select { margin-left: .4rem; }
-</style>
+<link rel="stylesheet" href="~/css/movie-player.css" asp-append-version="true" />
 <section class="movie-room" lang="ja" aria-labelledby="movie-title">
     <a asp-area="" asp-controller="Game" asp-action="Game">← ゲーム一覧へ</a>
     <p class="movie-kicker">MAPLE / SCREENING ROOM</p>
@@ -39,16 +25,5 @@
     </div>
 </section>
 @section Scripts {
-    <script>
-        (() => {
-            const video = document.getElementById('maple-movie');
-            const rate = document.getElementById('movie-rate');
-            document.getElementById('movie-rewind').addEventListener('click', () => {
-                if (video.seekable.length) video.currentTime = Math.max(video.seekable.start(0), video.currentTime - 10);
-            });
-            rate.addEventListener('change', () => { video.playbackRate = Number(rate.value); });
-            video.addEventListener('ratechange', () => { rate.value = String(video.playbackRate); });
-            document.getElementById('movie-tools').hidden = false;
-        })();
-    </script>
+    <script src="~/js/movie-player.js" asp-append-version="true"></script>
 }

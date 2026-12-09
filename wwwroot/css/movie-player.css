@@ -11,3 +11,7 @@
 .movie-tools button:hover { background: #394c5c; }
 .movie-tools :focus-visible { outline: 3px solid #ffc694; outline-offset: 2px; }
 .movie-tools select { margin-left: .4rem; }
+.movie-notice { padding: 1rem; background: #382923; color: #fff5e9; border-left: .3rem solid #ffc694; }
+.movie-notice p { margin: 0 0 .6rem; }
+.movie-notice button { padding: .4rem .8rem; background: #fff5e9; color: #382923; border: 0; border-radius: .5rem; }
+.movie-notice button:focus-visible { outline: 3px solid #ffc694; outline-offset: 2px; }

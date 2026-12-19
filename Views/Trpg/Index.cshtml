@@ -136,6 +136,19 @@
     </div>
 
     <section class="card buff-card">
+        <div class="card-header">キャラクタ効果タイムライン（残りターン）</div>
+        <div class="card-body">
+            <div id="effectChart"><p class="text-muted mb-0">戦闘状態を取得できていません。</p></div>
+            <p class="text-muted small mb-0 mt-2">
+                バーの長さが残りターン数。残りは術者の所属グループの手番開始時に1減り、0で消える。
+                <span class="buff-legend buff-legend-soon"></span>残り1ターン
+                <span class="buff-legend buff-legend-warn"></span>残り2ターン
+                <span class="buff-legend buff-legend-permanent"></span>永続（∞）
+            </p>
+        </div>
+    </section>
+
+    <section class="card buff-card">
         <div class="card-header">有効なキャラクタ効果</div>
         <div class="table-responsive">
             <table class="table table-sm align-middle mb-0">

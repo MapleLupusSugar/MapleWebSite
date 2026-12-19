@@ -14,7 +14,8 @@
         groups: [],     // {id, name, status}
         effects: [],
         fieldEffects: [],
-        round: null
+        round: null,
+        localEffects: [] // 手動モードで付与した分（未同期。GET成功で破棄）
     };
     const STATUS_LABEL = { 0: "未行動", 1: "行動中", 2: "行動済" };
     const STATUS_CLASS = { 0: "bg-secondary", 1: "bg-success", 2: "bg-dark" };
@@ -72,7 +73,7 @@
     }
 
     // 更新系API共通: revisionを付けて送り、成功したら再取得（手動時はrevisionを+1）
-    async function update(method, path, body, doneText) {
+    async function update(method, path, body, doneText, onSuccess) {
         if (!canUpdate()) {
             showMessage("通信切断中は更新できません。手動モードにするか、接続を回復してください。", "warning");
             return;
@@ -88,6 +89,7 @@
                 $("manualRevision").value = currentRevision() + 1;
             }
             showMessage(doneText, "success");
+            if (onSuccess) onSuccess();
             await refresh();
         } catch (e) {
             showMessage(`失敗: ${e.message}`, "danger");
@@ -116,6 +118,7 @@
             targetId: pick(e, "targetId", "TargetId"),
             name: pick(e, "name", "Name"),
             remainingTurns: pick(e, "remainingTurns", "RemainingTurns"),
+            remainingKnown: "remainingTurns" in e || "RemainingTurns" in e,
             description: pick(e, "description", "Description")
         }));
         state.fieldEffects = (pick(root, "fieldEffects", "FieldEffects") || []).map((e) => ({
@@ -128,6 +131,49 @@
             remainingTurns: pick(e, "remainingTurns", "RemainingTurns"),
             description: pick(e, "description", "Description")
         }));
+    }
+
+
+    // キャラクタ効果タイムライン: 対象ごとに残りターン分のバーを引く
+    function renderEffectChart() {
+        const el = $("effectChart");
+        const effects = state.effects.length ? state.effects : state.localEffects;
+        const targetIds = [...new Set([
+            ...state.characters.map((c) => c.id),
+            ...effects.map((e) => e.targetId)
+        ])];
+        if (!targetIds.length) {
+            el.innerHTML = `<p class="text-muted mb-0">戦闘状態を取得できていません。手動モードで付与した効果は、ここに未同期として表示されます。</p>`;
+            return;
+        }
+        const finite = effects.map((e) => e.remainingTurns).filter((t) => typeof t === "number");
+        const horizon = Math.min(20, Math.max(5, ...finite, 0)); // 表示上限20ターン、超過は切り捨て表示
+        const ticks = Array.from({ length: horizon + 1 }, (_, i) => `<span>${i === 0 ? "今" : `+${i}`}</span>`).join("");
+        const rows = targetIds.map((targetId) => {
+            const mine = effects.filter((e) => e.targetId === targetId).slice().sort((a, b) =>
+                (a.remainingTurns ?? Infinity) - (b.remainingTurns ?? Infinity));
+            const bars = mine.length ? mine.map((e) => {
+                const label = `${esc(e.name)}（術者: ${esc(charName(e.casterId))}）`;
+                if (e.remainingKnown === false) {
+                    return `<div class="buff-bar buff-bar-unknown" title="${label}">${label} 残り不明</div>`;
+                }
+                if (e.remainingTurns === null || e.remainingTurns === undefined) {
+                    return `<div class="buff-bar buff-bar-permanent" title="${label} 永続">${label} ∞ 永続</div>`;
+                }
+                const t = e.remainingTurns;
+                const cls = t <= 1 ? " buff-bar-soon" : t === 2 ? " buff-bar-warn" : "";
+                const width = Math.min(t, horizon) / horizon * 100;
+                const clipped = t > horizon ? " »" : "";
+                return `<div class="buff-bar${cls}" style="width:${width}%" title="${label} 残り${t}ターン">${label} 残り${t}ターン${clipped}</div>`;
+            }).join("") : `<div class="buff-chart-empty">効果なし</div>`;
+            return `<div class="buff-chart-row"><div class="buff-chart-name">${esc(charName(targetId))}</div>
+                <div class="buff-chart-lane" style="--buff-horizon:${horizon}">${bars}</div></div>`;
+        }).join("");
+        const unsynced = !state.effects.length && state.localEffects.length
+            ? `<p class="text-warning small mb-2">未同期（手動モードで付与した分のみ表示。残りは付与時の値）</p>` : "";
+        el.innerHTML = `<div class="buff-chart">${unsynced}
+            <div class="buff-chart-row buff-chart-axis"><div>対象＼残り</div>
+            <div class="buff-chart-lane">${ticks}</div></div>${rows}</div>`;
     }
 
     function render() {
@@ -201,6 +247,7 @@
             <td>${turnsLabel(e.remainingTurns)}</td><td>${esc(e.description)}</td>
             <td><button type="button" class="btn btn-sm btn-outline-danger" data-del-field="${e.id}">剥奪</button></td></tr>`).join("")
             : `<tr><td colspan="7" class="text-muted">有効なフィールド効果はありません</td></tr>`;
+        renderEffectChart();
         document.querySelectorAll("[data-del-effect]").forEach((b) =>
             b.addEventListener("click", () => update("DELETE", `effects/${b.dataset.delEffect}`, undefined, "効果を剥奪しました。")));
         document.querySelectorAll("[data-del-field]").forEach((b) =>
@@ -211,6 +258,7 @@
         try {
             const data = await api("GET", `battles/${battleId()}`);
             normalize(data);
+            state.localEffects = []; // 同期できたので手動分の仮表示は破棄
             state.connected = true;
             if (state.revision !== null) $("manualRevision").value = state.revision;
         } catch {
@@ -237,13 +285,23 @@
             targetIds = $("effectTargetIds").value.split(",").map((s) => parseInt(s.trim(), 10)).filter((n) => n > 0);
         }
         if (!targetIds.length) { showMessage("対象を1人以上選んでください。", "warning"); return; }
-        update("PUT", "effects", {
+        const body = {
             casterId: casterId("effectCaster", "effectCasterId"),
             targetIds,
             name: $("effectName").value.trim(),
             description: $("effectDescription").value.trim() || null,
             remainingTurns: turns("effectTurns", "effectPermanent")
-        }, "効果を付与しました。");
+        };
+        update("PUT", "effects", body, "効果を付与しました。", () => {
+            if (!state.connected) { // 未同期の間だけタイムラインへ仮表示（同名・同対象は上書き）
+                for (const targetId of targetIds) {
+                    state.localEffects = state.localEffects.filter(
+                        (e) => !(e.targetId === targetId && e.name === body.name));
+                    state.localEffects.push({ targetId, casterId: body.casterId, name: body.name,
+                        remainingTurns: body.remainingTurns, remainingKnown: true });
+                }
+            }
+        });
     });
 
     $("fieldForm").addEventListener("submit", (ev) => {

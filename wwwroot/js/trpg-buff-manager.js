@@ -201,33 +201,53 @@
         $("roundLabel").textContent = state.round ?? "-";
         $("revisionLabel").textContent = state.revision ?? $("manualRevision").value;
 
-        // グループ
+        // グループ（カード型GUI: 状態色・メンバーチップ・進捗ピップ、押して手番切替）
         const ga = $("groupsArea");
         if (!state.groups.length) {
-            ga.innerHTML = `<p class="text-muted mb-0">戦闘状態を取得できていません。手動モードではグループIDを直接指定してください。
-                <span class="input-group input-group-sm mt-2" style="max-width:320px">
+            ga.innerHTML = `<div class="buff-group-manual">
+                <p class="text-muted mb-2">戦闘状態を取得できていません。手動モードではグループIDを直接指定してください。</p>
+                <span class="input-group" style="max-width:360px">
                     <input id="manualGroupId" type="number" min="1" class="form-control" placeholder="グループID">
-                    <button id="manualGroupBtn" type="button" class="btn btn-outline-primary">手番開始 / 終了</button>
-                </span></p>`;
+                    <button id="manualGroupBtn" type="button" class="btn btn-primary">▶ 手番開始 / ■ 終了</button>
+                </span></div>`;
             const btn = $("manualGroupBtn");
             if (btn) btn.addEventListener("click", () => {
                 const id = parseInt($("manualGroupId").value, 10);
                 if (id > 0) update("PATCH", `groups/${id}`, {}, "手番を更新しました。");
             });
         } else {
-            ga.innerHTML = state.groups.map((g) => {
-                const members = state.characters.filter((c) => c.groupId === g.id).map((c) => esc(c.name)).join("、");
-                const next = g.status === 0 ? "押すと手番開始" : g.status === 1 ? "押すと手番終了" : null;
-                const stateCls = g.status === 1 ? " buff-group-active" : g.status === 2 ? " buff-group-done" : "";
-                return `<button type="button" class="buff-group${stateCls}" data-group="${g.id}"
-                        aria-pressed="${g.status === 1}" ${next ? "" : "disabled"}
-                        title="${next || "行動済（ラウンド更新でリセット）"}">
-                    <strong>${esc(g.name)}</strong>
-                    <span class="badge ${STATUS_CLASS[g.status] || "bg-secondary"}">${STATUS_LABEL[g.status] || g.status}</span>
-                    <span class="members">${members}</span>
-                    <span class="buff-group-next ms-auto">${next || ""}</span>
+            const done = state.groups.filter((g) => g.status === 2).length;
+            const pips = state.groups.map((g) =>
+                `<span class="buff-pip buff-pip-${g.status}" title="${esc(g.name)}: ${STATUS_LABEL[g.status] || g.status}"></span>`).join("");
+            const cards = state.groups.map((g) => {
+                const members = state.characters.filter((c) => c.groupId === g.id);
+                const chips = members.length ? members.map((c) =>
+                    `<span class="buff-member"><span class="buff-avatar" aria-hidden="true">${esc([...String(c.name)][0] || "?")}</span>${esc(c.name)}</span>`).join("")
+                    : `<span class="buff-member buff-member-none">メンバー不明</span>`;
+                const meta = {
+                    0: { cls: "waiting", icon: "○", action: "▶ 手番開始" },
+                    1: { cls: "active", icon: "▶", action: "■ 手番終了" },
+                    2: { cls: "done", icon: "✓", action: "✓ 行動済" }
+                }[g.status] || { cls: "waiting", icon: "?", action: "手番切替" };
+                const clickable = g.status === 0 || g.status === 1;
+                return `<button type="button" class="buff-group-card buff-group-${meta.cls}" data-group="${g.id}"
+                        aria-pressed="${g.status === 1}" ${clickable ? "" : "disabled"}
+                        aria-label="${esc(g.name)} ${STATUS_LABEL[g.status] || g.status}${clickable ? `。押すと${g.status === 0 ? "手番開始" : "手番終了"}` : ""}"
+                        title="${clickable ? meta.action : "行動済（ラウンド更新でリセット）"}">
+                    <span class="buff-group-head">
+                        <span class="buff-group-icon" aria-hidden="true">${meta.icon}</span>
+                        <span class="buff-group-name">${esc(g.name)}</span>
+                        <span class="badge ${STATUS_CLASS[g.status] || "bg-secondary"} ms-auto">${STATUS_LABEL[g.status] || g.status}</span>
+                    </span>
+                    <span class="buff-members">${chips}</span>
+                    <span class="buff-group-action">${meta.action}</span>
                 </button>`;
             }).join("");
+            ga.innerHTML = `<div class="buff-group-progress">
+                    <span>このラウンドの進行 <strong>${done} / ${state.groups.length}</strong> グループ行動済</span>
+                    <span class="buff-pips" aria-hidden="true">${pips}</span>
+                </div>
+                <div class="buff-group-grid">${cards}</div>`;
             ga.querySelectorAll("[data-group]").forEach((b) =>
                 b.addEventListener("click", () => update("PATCH", `groups/${b.dataset.group}`, {}, "手番を更新しました。")));
         }

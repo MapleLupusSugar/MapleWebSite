@@ -16,6 +16,19 @@
     <div id="message" class="alert d-none" role="alert"></div>
 
     <section class="card buff-card">
+        <div class="card-header">キャラクタ効果タイムライン（残りターン）</div>
+        <div class="card-body">
+            <div id="effectChart"><p class="text-muted mb-0">戦闘状態を取得できていません。</p></div>
+            <p class="text-muted small mb-0 mt-2">
+                バーの長さが残りターン数。残りは術者の所属グループの手番開始時に1減り、0で消える。
+                <span class="buff-legend buff-legend-soon"></span>残り1ターン
+                <span class="buff-legend buff-legend-warn"></span>残り2ターン
+                <span class="buff-legend buff-legend-permanent"></span>永続（∞）
+            </p>
+        </div>
+    </section>
+
+    <section class="card buff-card">
         <div class="card-body">
             <div class="row g-2 align-items-end">
                 <div class="col-auto">
@@ -43,15 +56,15 @@
     </section>
 
     <section class="card buff-card">
-        <div class="card-header">行動グループ</div>
+        <div class="card-header">行動グループ <span class="text-muted small">（グループを押すと手番開始 / 終了を切り替え）</span></div>
         <div class="card-body" id="groupsArea"><p class="text-muted mb-0">戦闘状態を取得できていません。</p></div>
     </section>
 
     <div class="row g-3">
         <div class="col-lg-6">
             <section class="card buff-card h-100">
-                <div class="card-header">キャラクタ効果を付与</div>
-                <div class="card-body">
+                <div class="card-header buff-collapse-header"><span>キャラクタ効果を付与</span><button type="button" class="btn btn-sm btn-outline-secondary ms-auto buff-collapse-btn" data-collapse-target="effectFormBody" aria-expanded="true" aria-controls="effectFormBody">畳む</button></div>
+                <div class="card-body" id="effectFormBody">
                     <form id="effectForm">
                         <div class="mb-2">
                             <label class="form-label" for="effectCaster">術者</label>
@@ -88,8 +101,8 @@
         </div>
         <div class="col-lg-6">
             <section class="card buff-card h-100">
-                <div class="card-header">フィールド効果を付与</div>
-                <div class="card-body">
+                <div class="card-header buff-collapse-header"><span>フィールド効果を付与</span><button type="button" class="btn btn-sm btn-outline-secondary ms-auto buff-collapse-btn" data-collapse-target="fieldFormBody" aria-expanded="true" aria-controls="fieldFormBody">畳む</button></div>
+                <div class="card-body" id="fieldFormBody">
                     <form id="fieldForm">
                         <div class="mb-2">
                             <label class="form-label" for="fieldCaster">術者</label>
@@ -135,18 +148,6 @@
         </div>
     </div>
 
-    <section class="card buff-card">
-        <div class="card-header">キャラクタ効果タイムライン（残りターン）</div>
-        <div class="card-body">
-            <div id="effectChart"><p class="text-muted mb-0">戦闘状態を取得できていません。</p></div>
-            <p class="text-muted small mb-0 mt-2">
-                バーの長さが残りターン数。残りは術者の所属グループの手番開始時に1減り、0で消える。
-                <span class="buff-legend buff-legend-soon"></span>残り1ターン
-                <span class="buff-legend buff-legend-warn"></span>残り2ターン
-                <span class="buff-legend buff-legend-permanent"></span>永続（∞）
-            </p>
-        </div>
-    </section>
 
     <section class="card buff-card">
         <div class="card-header">有効なキャラクタ効果</div>

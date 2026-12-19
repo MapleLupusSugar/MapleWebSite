@@ -22,6 +22,24 @@
 
     $("battleId").value = app.dataset.battleId || 1;
 
+    // 付与フォームの折りたたみ（状態はセッション中だけ記憶、初期は展開）
+    document.querySelectorAll(".buff-collapse-btn").forEach((btn) => {
+        const body = $(btn.dataset.collapseTarget);
+        if (!body) return;
+        const key = `buff-collapse:${btn.dataset.collapseTarget}`;
+        const apply = (collapsed) => {
+            body.classList.toggle("d-none", collapsed);
+            btn.setAttribute("aria-expanded", String(!collapsed));
+            btn.textContent = collapsed ? "開く" : "畳む";
+        };
+        try { apply(sessionStorage.getItem(key) === "1"); } catch { apply(false); }
+        btn.addEventListener("click", () => {
+            const collapsed = !body.classList.contains("d-none");
+            apply(collapsed);
+            try { sessionStorage.setItem(key, collapsed ? "1" : "0"); } catch { /* 記憶できなくても動作は継続 */ }
+        });
+    });
+
     function pick(obj, ...names) {
         for (const n of names) {
             if (obj && obj[n] !== undefined && obj[n] !== null) return obj[n];
@@ -199,13 +217,16 @@
         } else {
             ga.innerHTML = state.groups.map((g) => {
                 const members = state.characters.filter((c) => c.groupId === g.id).map((c) => esc(c.name)).join("、");
-                const next = g.status === 0 ? "行動開始" : g.status === 1 ? "行動終了" : null;
-                return `<div class="buff-group">
+                const next = g.status === 0 ? "押すと手番開始" : g.status === 1 ? "押すと手番終了" : null;
+                const stateCls = g.status === 1 ? " buff-group-active" : g.status === 2 ? " buff-group-done" : "";
+                return `<button type="button" class="buff-group${stateCls}" data-group="${g.id}"
+                        aria-pressed="${g.status === 1}" ${next ? "" : "disabled"}
+                        title="${next || "行動済（ラウンド更新でリセット）"}">
                     <strong>${esc(g.name)}</strong>
                     <span class="badge ${STATUS_CLASS[g.status] || "bg-secondary"}">${STATUS_LABEL[g.status] || g.status}</span>
                     <span class="members">${members}</span>
-                    ${next ? `<button type="button" class="btn btn-sm btn-outline-primary ms-auto" data-group="${g.id}">${next}</button>` : ""}
-                </div>`;
+                    <span class="buff-group-next ms-auto">${next || ""}</span>
+                </button>`;
             }).join("");
             ga.querySelectorAll("[data-group]").forEach((b) =>
                 b.addEventListener("click", () => update("PATCH", `groups/${b.dataset.group}`, {}, "手番を更新しました。")));

@@ -1,0 +1,274 @@
+// TRPGバフ管理ツール（ブラウザ側）
+// BackEnd更新系API（TRPG_API_DESIGN v0.1）へ WebApp の中継 /Trpg/Api/* 経由でアクセスする。
+// 戦闘状態取得GETは未定義のため、GET /Trpg/Api/battles/{id} が成功したら自動同期、
+// 失敗中は手動モード（ID・revision手入力）で更新系だけ操作できる。
+(function () {
+    "use strict";
+
+    const $ = (id) => document.getElementById(id);
+    const app = $("buffApp");
+    const state = {
+        connected: false,
+        revision: null,
+        characters: [], // {id, name, groupId}
+        groups: [],     // {id, name, status}
+        effects: [],
+        fieldEffects: [],
+        round: null
+    };
+    const STATUS_LABEL = { 0: "未行動", 1: "行動中", 2: "行動済" };
+    const STATUS_CLASS = { 0: "bg-secondary", 1: "bg-success", 2: "bg-dark" };
+
+    $("battleId").value = app.dataset.battleId || 1;
+
+    function pick(obj, ...names) {
+        for (const n of names) {
+            if (obj && obj[n] !== undefined && obj[n] !== null) return obj[n];
+        }
+        return null;
+    }
+    function esc(s) {
+        return String(s ?? "").replace(/[&<>"']/g, (c) =>
+            ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+    function charName(id) {
+        const c = state.characters.find((x) => x.id === id);
+        return c ? c.name : `#${id}`;
+    }
+    function turnsLabel(t) { return t === null || t === undefined ? "永続" : `${t}ターン`; }
+
+    function showMessage(text, kind) {
+        const el = $("message");
+        el.className = `alert alert-${kind || "info"}`;
+        el.textContent = text;
+    }
+    function clearMessage() { $("message").className = "alert d-none"; }
+
+    function battleId() { return parseInt($("battleId").value, 10) || 1; }
+    function manualMode() { return $("manualMode").checked; }
+    function currentRevision() {
+        if (manualMode() || state.revision === null) {
+            return parseInt($("manualRevision").value, 10) || 0;
+        }
+        return state.revision;
+    }
+    function canUpdate() { return state.connected || manualMode(); }
+
+    async function api(method, path, body) {
+        const res = await fetch(`/Trpg/Api/${path}`, {
+            method,
+            headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+            body: body !== undefined ? JSON.stringify(body) : undefined
+        });
+        const text = await res.text();
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch { /* 本文なし/非JSON */ }
+        if (!res.ok) {
+            const msg = pick(data, "errorMessage", "ErrorMessage", "message") || `HTTP ${res.status}`;
+            const code = pick(data, "errorCode", "ErrorCode");
+            throw new Error(code ? `${msg} (${code})` : msg);
+        }
+        return data;
+    }
+
+    // 更新系API共通: revisionを付けて送り、成功したら再取得（手動時はrevisionを+1）
+    async function update(method, path, body, doneText) {
+        if (!canUpdate()) {
+            showMessage("通信切断中は更新できません。手動モードにするか、接続を回復してください。", "warning");
+            return;
+        }
+        clearMessage();
+        try {
+            if (method === "DELETE") {
+                await api(method, `${path}?revision=${currentRevision()}`);
+            } else {
+                await api(method, path, { ...(body || {}), revision: currentRevision() });
+            }
+            if (manualMode() || state.revision === null) {
+                $("manualRevision").value = currentRevision() + 1;
+            }
+            showMessage(doneText, "success");
+            await refresh();
+        } catch (e) {
+            showMessage(`失敗: ${e.message}`, "danger");
+            await refresh();
+        }
+    }
+
+    function normalize(raw) {
+        const root = pick(raw, "data", "Data", "result", "Result") || raw || {};
+        const battle = pick(root, "battle", "Battle") || root;
+        state.round = pick(battle, "round", "Round");
+        state.revision = pick(battle, "revision", "Revision");
+        state.characters = (pick(root, "characters", "Characters") || []).map((c) => ({
+            id: pick(c, "id", "Id"),
+            name: pick(c, "name", "Name") || `#${pick(c, "id", "Id")}`,
+            groupId: pick(c, "groupId", "GroupId", "characterGroupId", "CharacterGroupId")
+        }));
+        state.groups = (pick(root, "groups", "Groups", "characterGroups", "CharacterGroups") || []).map((g) => ({
+            id: pick(g, "id", "Id"),
+            name: pick(g, "name", "Name") || `グループ${pick(g, "id", "Id")}`,
+            status: pick(g, "status", "Status") ?? 0
+        }));
+        state.effects = (pick(root, "effects", "Effects") || []).map((e) => ({
+            id: pick(e, "id", "Id"),
+            casterId: pick(e, "casterId", "CasterId"),
+            targetId: pick(e, "targetId", "TargetId"),
+            name: pick(e, "name", "Name"),
+            remainingTurns: pick(e, "remainingTurns", "RemainingTurns"),
+            description: pick(e, "description", "Description")
+        }));
+        state.fieldEffects = (pick(root, "fieldEffects", "FieldEffects") || []).map((e) => ({
+            id: pick(e, "id", "Id"),
+            casterId: pick(e, "casterId", "CasterId"),
+            name: pick(e, "name", "Name"),
+            centerX: pick(e, "centerX", "CenterX"),
+            centerY: pick(e, "centerY", "CenterY"),
+            radius: pick(e, "radius", "Radius"),
+            remainingTurns: pick(e, "remainingTurns", "RemainingTurns"),
+            description: pick(e, "description", "Description")
+        }));
+    }
+
+    function render() {
+        const badge = $("connBadge");
+        badge.textContent = state.connected ? "接続中" : "切断中（最終取得情報を表示）";
+        badge.className = `badge ${state.connected ? "bg-success" : "bg-danger"}`;
+        $("roundLabel").textContent = state.round ?? "-";
+        $("revisionLabel").textContent = state.revision ?? $("manualRevision").value;
+
+        // グループ
+        const ga = $("groupsArea");
+        if (!state.groups.length) {
+            ga.innerHTML = `<p class="text-muted mb-0">戦闘状態を取得できていません。手動モードではグループIDを直接指定してください。
+                <span class="input-group input-group-sm mt-2" style="max-width:320px">
+                    <input id="manualGroupId" type="number" min="1" class="form-control" placeholder="グループID">
+                    <button id="manualGroupBtn" type="button" class="btn btn-outline-primary">手番開始 / 終了</button>
+                </span></p>`;
+            const btn = $("manualGroupBtn");
+            if (btn) btn.addEventListener("click", () => {
+                const id = parseInt($("manualGroupId").value, 10);
+                if (id > 0) update("PATCH", `groups/${id}`, {}, "手番を更新しました。");
+            });
+        } else {
+            ga.innerHTML = state.groups.map((g) => {
+                const members = state.characters.filter((c) => c.groupId === g.id).map((c) => esc(c.name)).join("、");
+                const next = g.status === 0 ? "行動開始" : g.status === 1 ? "行動終了" : null;
+                return `<div class="buff-group">
+                    <strong>${esc(g.name)}</strong>
+                    <span class="badge ${STATUS_CLASS[g.status] || "bg-secondary"}">${STATUS_LABEL[g.status] || g.status}</span>
+                    <span class="members">${members}</span>
+                    ${next ? `<button type="button" class="btn btn-sm btn-outline-primary ms-auto" data-group="${g.id}">${next}</button>` : ""}
+                </div>`;
+            }).join("");
+            ga.querySelectorAll("[data-group]").forEach((b) =>
+                b.addEventListener("click", () => update("PATCH", `groups/${b.dataset.group}`, {}, "手番を更新しました。")));
+        }
+
+        // 術者・対象の選択肢（キャラクタが取れたときだけ表示）
+        const hasChars = state.characters.length > 0;
+        for (const selId of ["effectCaster", "fieldCaster"]) {
+            const sel = $(selId);
+            sel.classList.toggle("d-none", !hasChars);
+            if (hasChars) {
+                const prev = sel.value;
+                sel.innerHTML = state.characters.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+                if (prev) sel.value = prev;
+            }
+        }
+        $("effectCasterId").classList.toggle("d-none", hasChars);
+        $("fieldCasterId").classList.toggle("d-none", hasChars);
+        $("effectCasterId").required = !hasChars;
+        $("fieldCasterId").required = !hasChars;
+        const targets = $("effectTargets");
+        targets.classList.toggle("d-none", !hasChars);
+        $("effectTargetIds").classList.toggle("d-none", hasChars);
+        if (hasChars) {
+            const checked = new Set([...targets.querySelectorAll("input:checked")].map((i) => i.value));
+            targets.innerHTML = state.characters.map((c) =>
+                `<label class="form-check"><input type="checkbox" class="form-check-input" value="${c.id}" ${checked.has(String(c.id)) ? "checked" : ""}> ${esc(c.name)}</label>`).join("");
+        }
+
+        // 効果一覧
+        $("effectsBody").innerHTML = state.effects.length ? state.effects.map((e) => `<tr>
+            <td>${esc(charName(e.targetId))}</td><td>${esc(e.name)}</td><td>${esc(charName(e.casterId))}</td>
+            <td>${turnsLabel(e.remainingTurns)}</td><td>${esc(e.description)}</td>
+            <td><button type="button" class="btn btn-sm btn-outline-danger" data-del-effect="${e.id}">剥奪</button></td></tr>`).join("")
+            : `<tr><td colspan="6" class="text-muted">有効な効果はありません（未取得の場合は手動モードでID指定剥奪は未対応）</td></tr>`;
+        $("fieldEffectsBody").innerHTML = state.fieldEffects.length ? state.fieldEffects.map((e) => `<tr>
+            <td>${esc(e.name)}</td><td>${esc(charName(e.casterId))}</td>
+            <td>(${e.centerX}, ${e.centerY})</td><td>${e.radius}m</td>
+            <td>${turnsLabel(e.remainingTurns)}</td><td>${esc(e.description)}</td>
+            <td><button type="button" class="btn btn-sm btn-outline-danger" data-del-field="${e.id}">剥奪</button></td></tr>`).join("")
+            : `<tr><td colspan="7" class="text-muted">有効なフィールド効果はありません</td></tr>`;
+        document.querySelectorAll("[data-del-effect]").forEach((b) =>
+            b.addEventListener("click", () => update("DELETE", `effects/${b.dataset.delEffect}`, undefined, "効果を剥奪しました。")));
+        document.querySelectorAll("[data-del-field]").forEach((b) =>
+            b.addEventListener("click", () => update("DELETE", `field-effects/${b.dataset.delField}`, undefined, "フィールド効果を剥奪しました。")));
+    }
+
+    async function refresh() {
+        try {
+            const data = await api("GET", `battles/${battleId()}`);
+            normalize(data);
+            state.connected = true;
+            if (state.revision !== null) $("manualRevision").value = state.revision;
+        } catch {
+            state.connected = false;
+        }
+        render();
+    }
+
+    function casterId(selId, inputId) {
+        return state.characters.length
+            ? parseInt($(selId).value, 10)
+            : parseInt($(inputId).value, 10);
+    }
+    function turns(turnsId, permanentId) {
+        return $(permanentId).checked ? null : parseInt($(turnsId).value, 10);
+    }
+
+    $("effectForm").addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        let targetIds;
+        if (state.characters.length) {
+            targetIds = [...$("effectTargets").querySelectorAll("input:checked")].map((i) => parseInt(i.value, 10));
+        } else {
+            targetIds = $("effectTargetIds").value.split(",").map((s) => parseInt(s.trim(), 10)).filter((n) => n > 0);
+        }
+        if (!targetIds.length) { showMessage("対象を1人以上選んでください。", "warning"); return; }
+        update("PUT", "effects", {
+            casterId: casterId("effectCaster", "effectCasterId"),
+            targetIds,
+            name: $("effectName").value.trim(),
+            description: $("effectDescription").value.trim() || null,
+            remainingTurns: turns("effectTurns", "effectPermanent")
+        }, "効果を付与しました。");
+    });
+
+    $("fieldForm").addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        update("POST", "field-effects", {
+            casterId: casterId("fieldCaster", "fieldCasterId"),
+            name: $("fieldName").value.trim(),
+            centerX: parseInt($("fieldCenterX").value, 10),
+            centerY: parseInt($("fieldCenterY").value, 10),
+            radius: parseInt($("fieldRadius").value, 10),
+            description: $("fieldDescription").value.trim() || null,
+            remainingTurns: turns("fieldTurns", "fieldPermanent")
+        }, "フィールド効果を付与しました。");
+    });
+
+    $("roundBtn").addEventListener("click", () =>
+        update("PATCH", `battles/${battleId()}/round`, {}, "ラウンドを更新しました。"));
+    $("undoBtn").addEventListener("click", () =>
+        update("POST", `battles/${battleId()}/undo`, {}, "Undoしました。"));
+    $("redoBtn").addEventListener("click", () =>
+        update("POST", `battles/${battleId()}/redo`, {}, "Redoしました。"));
+    $("refreshBtn").addEventListener("click", refresh);
+    $("manualMode").addEventListener("change", render);
+    $("battleId").addEventListener("change", refresh);
+
+    refresh();
+    setInterval(refresh, 2000); // 要件: ポーリング2秒候補
+})();

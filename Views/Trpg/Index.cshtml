@@ -1,0 +1,166 @@
+@{
+    ViewData["Title"] = "バフ管理";
+}
+<link rel="stylesheet" href="~/css/trpg-buff-manager.css" asp-append-version="true" />
+
+<div class="buff-app" id="buffApp" data-battle-id="@ViewData["BattleId"]">
+    <div class="buff-header">
+        <h1>バフ管理</h1>
+        <div class="buff-status">
+            <span id="connBadge" class="badge bg-secondary">接続確認中</span>
+            <span>ラウンド <strong id="roundLabel">-</strong></span>
+            <span>revision <strong id="revisionLabel">-</strong></span>
+        </div>
+    </div>
+
+    <div id="message" class="alert d-none" role="alert"></div>
+
+    <section class="card buff-card">
+        <div class="card-body">
+            <div class="row g-2 align-items-end">
+                <div class="col-auto">
+                    <label class="form-label" for="battleId">戦闘ID</label>
+                    <input id="battleId" type="number" min="1" class="form-control" />
+                </div>
+                <div class="col-auto">
+                    <label class="form-label" for="manualRevision">revision（手動）</label>
+                    <input id="manualRevision" type="number" min="0" class="form-control" value="0" />
+                </div>
+                <div class="col-auto form-check mb-2">
+                    <input id="manualMode" type="checkbox" class="form-check-input" />
+                    <label class="form-check-label" for="manualMode">手動モード（GET未実装の間、IDとrevisionを手入力して更新系APIを叩く）</label>
+                </div>
+                <div class="col-auto">
+                    <button id="refreshBtn" type="button" class="btn btn-outline-primary">再取得</button>
+                </div>
+            </div>
+            <div class="buff-actions mt-3">
+                <button id="roundBtn" type="button" class="btn btn-primary">ラウンド更新</button>
+                <button id="undoBtn" type="button" class="btn btn-outline-secondary">Undo</button>
+                <button id="redoBtn" type="button" class="btn btn-outline-secondary">Redo</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="card buff-card">
+        <div class="card-header">行動グループ</div>
+        <div class="card-body" id="groupsArea"><p class="text-muted mb-0">戦闘状態を取得できていません。</p></div>
+    </section>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <section class="card buff-card h-100">
+                <div class="card-header">キャラクタ効果を付与</div>
+                <div class="card-body">
+                    <form id="effectForm">
+                        <div class="mb-2">
+                            <label class="form-label" for="effectCaster">術者</label>
+                            <select id="effectCaster" class="form-select d-none"></select>
+                            <input id="effectCasterId" type="number" min="1" class="form-control" placeholder="術者キャラクタID" required />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">対象</label>
+                            <div id="effectTargets" class="buff-targets d-none"></div>
+                            <input id="effectTargetIds" type="text" class="form-control" placeholder="対象キャラクタID（カンマ区切り、例: 2,3）" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label" for="effectName">効果名</label>
+                            <input id="effectName" type="text" maxlength="100" class="form-control" required />
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col">
+                                <label class="form-label" for="effectTurns">継続ターン数</label>
+                                <input id="effectTurns" type="number" min="1" max="999" class="form-control" value="3" />
+                            </div>
+                            <div class="col-auto form-check align-self-end mb-2">
+                                <input id="effectPermanent" type="checkbox" class="form-check-input" />
+                                <label class="form-check-label" for="effectPermanent">永続</label>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="effectDescription">説明（任意）</label>
+                            <textarea id="effectDescription" maxlength="1000" class="form-control" rows="2"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-success">付与 / 上書き</button>
+                    </form>
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-6">
+            <section class="card buff-card h-100">
+                <div class="card-header">フィールド効果を付与</div>
+                <div class="card-body">
+                    <form id="fieldForm">
+                        <div class="mb-2">
+                            <label class="form-label" for="fieldCaster">術者</label>
+                            <select id="fieldCaster" class="form-select d-none"></select>
+                            <input id="fieldCasterId" type="number" min="1" class="form-control" placeholder="術者キャラクタID" required />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label" for="fieldName">効果名</label>
+                            <input id="fieldName" type="text" maxlength="100" class="form-control" required />
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col">
+                                <label class="form-label" for="fieldCenterX">中心X (m)</label>
+                                <input id="fieldCenterX" type="number" step="1" class="form-control" value="0" required />
+                            </div>
+                            <div class="col">
+                                <label class="form-label" for="fieldCenterY">中心Y (m)</label>
+                                <input id="fieldCenterY" type="number" step="1" class="form-control" value="0" required />
+                            </div>
+                            <div class="col">
+                                <label class="form-label" for="fieldRadius">半径 (m)</label>
+                                <input id="fieldRadius" type="number" min="1" step="1" class="form-control" value="5" required />
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col">
+                                <label class="form-label" for="fieldTurns">継続ターン数</label>
+                                <input id="fieldTurns" type="number" min="1" max="999" class="form-control" value="3" />
+                            </div>
+                            <div class="col-auto form-check align-self-end mb-2">
+                                <input id="fieldPermanent" type="checkbox" class="form-check-input" />
+                                <label class="form-check-label" for="fieldPermanent">永続</label>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="fieldDescription">説明（任意）</label>
+                            <textarea id="fieldDescription" maxlength="1000" class="form-control" rows="2"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-success">付与</button>
+                    </form>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <section class="card buff-card">
+        <div class="card-header">有効なキャラクタ効果</div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>対象</th><th>効果名</th><th>術者</th><th>残り</th><th>説明</th><th></th></tr></thead>
+                <tbody id="effectsBody"><tr><td colspan="6" class="text-muted">未取得</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card buff-card">
+        <div class="card-header">有効なフィールド効果</div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>効果名</th><th>術者</th><th>中心</th><th>半径</th><th>残り</th><th>説明</th><th></th></tr></thead>
+                <tbody id="fieldEffectsBody"><tr><td colspan="7" class="text-muted">未取得</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
+    <p class="text-muted small">
+        戦闘状態取得GETはBackEnd側で未定義のため、取得できない間は「手動モード」でIDとrevisionを指定して更新系API（付与・剥奪・手番・ラウンド・Undo/Redo）を操作する。
+        GETが実装されれば2秒ポーリングで自動同期する想定。
+    </p>
+</div>
+
+@section Scripts {
+    <script src="~/js/trpg-buff-manager.js" asp-append-version="true"></script>
+}

@@ -369,5 +369,10 @@
     $("battleId").addEventListener("change", refresh);
 
     refresh();
-    setInterval(refresh, 2000); // 要件: ポーリング2秒候補
+    // ポーリング間隔は appsettings の Trpg:PollingIntervalSeconds（秒、既定2秒）。
+    const pollingSeconds = Number(app.dataset.pollingIntervalSeconds);
+    const pollingMs = (Number.isFinite(pollingSeconds) && pollingSeconds > 0
+        ? Math.max(pollingSeconds, 0.5)
+        : 2) * 1000;
+    setInterval(refresh, pollingMs);
 })();

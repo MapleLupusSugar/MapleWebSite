@@ -3,7 +3,7 @@
 }
 <link rel="stylesheet" href="~/css/trpg-buff-manager.css" asp-append-version="true" />
 
-<div class="buff-app" id="buffApp" data-battle-id="@ViewData["BattleId"]">
+<div class="buff-app" id="buffApp" data-battle-id="@ViewData["BattleId"]" data-polling-interval-seconds="@ViewData["PollingIntervalSeconds"]">
     <div class="buff-header">
         <h1>バフ管理</h1>
         <div class="buff-status">

@@ -27,6 +27,11 @@ public class TrpgController : Controller
     public IActionResult Index()
     {
         ViewData["BattleId"] = _configuration.GetValue<int?>("Trpg:BattleId") ?? 1;
+        // ポーリング間隔（秒）。appsettings の Trpg:PollingIntervalSeconds で変更できる。
+        var pollingSeconds = _configuration.GetValue<double?>("Trpg:PollingIntervalSeconds") ?? 2;
+        ViewData["PollingIntervalSeconds"] =
+            (pollingSeconds > 0 ? pollingSeconds : 2)
+                .ToString(System.Globalization.CultureInfo.InvariantCulture);
         return View();
     }
 

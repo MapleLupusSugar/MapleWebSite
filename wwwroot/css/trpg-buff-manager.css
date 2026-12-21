@@ -62,3 +62,11 @@
 .buff-legend-warn { background: var(--bs-warning); }
 .buff-legend-permanent { background: repeating-linear-gradient(45deg, var(--bs-secondary-bg) 0 4px, var(--bs-tertiary-bg) 4px 8px); border: 1px dashed var(--bs-secondary-color); }
 .buff-collapse-header { display: flex; align-items: center; gap: .5rem; }
+
+/* 一時的な通知メッセージ: 5秒後にふわっと消える（JS側で buff-message-fading を付ける） */
+#message { transition: opacity .6s ease, transform .6s ease; }
+#message.buff-message-fading { opacity: 0; transform: translateY(-4px); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+    #message { transition: none; }
+    #message.buff-message-fading { transform: none; }
+}

@@ -56,12 +56,37 @@
     }
     function turnsLabel(t) { return t === null || t === undefined ? "永続" : `${t}ターン`; }
 
+    // メッセージ（失敗時の赤表示など）は5秒後にふわっと消える。
+    // 切断状態はヘッダーのバッジで常時表示するので、ここは一時的な通知だけを扱う。
+    const MESSAGE_SHOW_MS = 5000;
+    const MESSAGE_FADE_MS = 600;
+    let messageTimer = null;
+    let messageFadeTimer = null;
+    function cancelMessageTimers() {
+        if (messageTimer !== null) { clearTimeout(messageTimer); messageTimer = null; }
+        if (messageFadeTimer !== null) { clearTimeout(messageFadeTimer); messageFadeTimer = null; }
+    }
     function showMessage(text, kind) {
         const el = $("message");
+        cancelMessageTimers(); // 表示中・フェード中でも新しい通知でタイマーを仕切り直す
         el.className = `alert alert-${kind || "info"}`;
         el.textContent = text;
+        messageTimer = setTimeout(() => {
+            messageTimer = null;
+            el.classList.add("buff-message-fading");
+            messageFadeTimer = setTimeout(() => {
+                messageFadeTimer = null;
+                el.className = "alert d-none";
+                el.textContent = "";
+            }, MESSAGE_FADE_MS);
+        }, MESSAGE_SHOW_MS);
     }
-    function clearMessage() { $("message").className = "alert d-none"; }
+    function clearMessage() {
+        cancelMessageTimers();
+        const el = $("message");
+        el.className = "alert d-none";
+        el.textContent = "";
+    }
 
     function battleId() { return BATTLE_ID; }
     function manualMode() { return $("manualMode").checked; }

@@ -17,7 +17,7 @@
     <div id="message" class="alert d-none" role="alert"></div>
 
     <section class="card buff-card">
-        <div class="card-header">キャラクタ効果タイムライン（残りターン）</div>
+        <div class="card-header buff-timeline-header"><span>キャラクタ効果タイムライン（残りターン）</span><button id="effectGrantOpenBtn" type="button" class="btn btn-sm btn-success ms-auto" aria-haspopup="dialog" aria-controls="effectGrantModal" disabled>付与</button></div>
         <div class="card-body">
             <div id="effectChart"><p class="text-muted mb-0">戦闘状態を取得できていません。</p></div>
             <p class="text-muted small mb-0 mt-2">
@@ -50,42 +50,6 @@
     </section>
 
     <div class="row g-3">
-        <div class="col-lg-6">
-            <section class="card buff-card h-100">
-                <div class="card-header buff-collapse-header"><span>キャラクタ効果を付与</span><button type="button" class="btn btn-sm btn-outline-secondary ms-auto buff-collapse-btn" data-collapse-target="effectFormBody" aria-expanded="false" aria-controls="effectFormBody">開く</button></div>
-                <div class="card-body d-none" id="effectFormBody">
-                    <form id="effectForm">
-                        <div class="mb-2">
-                            <label class="form-label" for="effectCaster">術者</label>
-                            <select id="effectCaster" class="form-select"></select>
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label">対象</label>
-                            <div id="effectTargets" class="buff-targets"></div>
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label" for="effectName">効果名</label>
-                            <input id="effectName" type="text" maxlength="100" class="form-control" required />
-                        </div>
-                        <div class="row g-2 mb-2">
-                            <div class="col">
-                                <label class="form-label" for="effectTurns">継続ターン数</label>
-                                <input id="effectTurns" type="number" min="1" max="999" class="form-control" value="3" />
-                            </div>
-                            <div class="col-auto form-check align-self-end mb-2">
-                                <input id="effectPermanent" type="checkbox" class="form-check-input" />
-                                <label class="form-check-label" for="effectPermanent">永続</label>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label" for="effectDescription">説明（任意）</label>
-                            <textarea id="effectDescription" maxlength="1000" class="form-control" rows="2"></textarea>
-                        </div>
-                        <button type="submit" class="btn btn-success">付与 / 上書き</button>
-                    </form>
-                </div>
-            </section>
-        </div>
         <div class="col-lg-6">
             <section class="card buff-card h-100">
                 <div class="card-header buff-collapse-header"><span>フィールド効果を付与</span><button type="button" class="btn btn-sm btn-outline-secondary ms-auto buff-collapse-btn" data-collapse-target="fieldFormBody" aria-expanded="false" aria-controls="fieldFormBody">開く</button></div>
@@ -158,6 +122,50 @@
     <p class="text-muted small">
         戦闘状態はポーリングで自動同期する。取得できない間は切断表示になり更新はできないが、接続が回復すれば自動で再開する。
     </p>
+
+    <div id="effectGrantModal" class="buff-modal-backdrop d-none">
+        <div class="buff-modal" role="dialog" aria-modal="true" aria-labelledby="effectGrantModalTitle">
+            <div class="buff-modal-header">
+                <h2 id="effectGrantModalTitle" class="h5 mb-0">キャラクタ効果を付与</h2>
+                <button type="button" class="btn-close" data-effect-modal-close aria-label="閉じる"></button>
+            </div>
+            <div class="buff-modal-body">
+                <div id="effectModalMessage" class="alert d-none" role="alert"></div>
+                <form id="effectForm">
+                    <div class="mb-2">
+                        <label class="form-label" for="effectCaster">術者</label>
+                        <select id="effectCaster" class="form-select"></select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">対象</label>
+                        <div id="effectTargets" class="buff-targets"></div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="effectName">効果名</label>
+                        <input id="effectName" type="text" maxlength="100" class="form-control" required />
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col">
+                            <label class="form-label" for="effectTurns">継続ターン数</label>
+                            <input id="effectTurns" type="number" min="1" max="999" class="form-control" value="3" />
+                        </div>
+                        <div class="col-auto form-check align-self-end mb-2">
+                            <input id="effectPermanent" type="checkbox" class="form-check-input" />
+                            <label class="form-check-label" for="effectPermanent">永続</label>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="effectDescription">説明（任意）</label>
+                        <textarea id="effectDescription" maxlength="1000" class="form-control" rows="2"></textarea>
+                    </div>
+                    <div class="d-flex gap-2 justify-content-end">
+                        <button type="button" class="btn btn-outline-secondary" data-effect-modal-close>キャンセル</button>
+                        <button type="submit" class="btn btn-success">付与 / 上書き</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 </div>
 
 @section Scripts {

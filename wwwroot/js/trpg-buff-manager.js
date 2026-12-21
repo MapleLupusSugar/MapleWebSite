@@ -66,26 +66,41 @@
         if (messageTimer !== null) { clearTimeout(messageTimer); messageTimer = null; }
         if (messageFadeTimer !== null) { clearTimeout(messageFadeTimer); messageFadeTimer = null; }
     }
+    function messageElements() {
+        // モーダル表示中は背後の通知が見えないため、モーダル内にも同じ通知を出す
+        const els = [$("message")];
+        const modal = $("effectGrantModal");
+        const modalMessage = $("effectModalMessage");
+        if (modal && modalMessage && !modal.classList.contains("d-none")) els.push(modalMessage);
+        return els;
+    }
     function showMessage(text, kind) {
-        const el = $("message");
         cancelMessageTimers(); // 表示中・フェード中でも新しい通知でタイマーを仕切り直す
-        el.className = `alert alert-${kind || "info"}`;
-        el.textContent = text;
+        const els = messageElements();
+        for (const el of els) {
+            el.className = `alert alert-${kind || "info"}`;
+            el.textContent = text;
+        }
         messageTimer = setTimeout(() => {
             messageTimer = null;
-            el.classList.add("buff-message-fading");
+            for (const el of els) el.classList.add("buff-message-fading");
             messageFadeTimer = setTimeout(() => {
                 messageFadeTimer = null;
-                el.className = "alert d-none";
-                el.textContent = "";
+                for (const el of els) {
+                    el.className = "alert d-none";
+                    el.textContent = "";
+                }
             }, MESSAGE_FADE_MS);
         }, MESSAGE_SHOW_MS);
     }
     function clearMessage() {
         cancelMessageTimers();
-        const el = $("message");
-        el.className = "alert d-none";
-        el.textContent = "";
+        for (const id of ["message", "effectModalMessage"]) {
+            const el = $(id);
+            if (!el) continue;
+            el.className = "alert d-none";
+            el.textContent = "";
+        }
     }
 
     function battleId() { return BATTLE_ID; }
@@ -134,7 +149,7 @@
     async function update(method, path, body, doneText, onSuccess) {
         if (!canUpdate()) {
             showMessage("通信切断中は更新できません。接続が回復するまで待ってください。", "warning");
-            return;
+            return false;
         }
         clearMessage();
         try {
@@ -149,6 +164,7 @@
             showMessage(doneText, "success");
             if (onSuccess) onSuccess();
             await refresh();
+            return true;
         } catch (e) {
             if (e.status === 409 || e.code === "REVISION_CONFLICT") {
                 showMessage("revisionが競合しました。最新の戦闘状態を取得し直します。もう一度操作してください。", "warning");
@@ -157,6 +173,7 @@
                 showMessage(`失敗: ${e.message}`, "danger");
                 await refresh();
             }
+            return false;
         }
     }
 
@@ -348,6 +365,7 @@
         const badge = $("connBadge");
         badge.textContent = state.connected ? "接続中" : "切断中（最終取得情報を表示）";
         badge.className = `badge ${state.connected ? "bg-success" : "bg-danger"}`;
+        $("effectGrantOpenBtn").disabled = !state.connected;
         $("roundLabel").textContent = state.round ?? "-";
         $("revisionLabel").textContent = state.revision ?? "-";
 
@@ -445,7 +463,45 @@
         return $(permanentId).checked ? null : parseInt($(turnsId).value, 10);
     }
 
-    $("effectForm").addEventListener("submit", (ev) => {
+    // キャラクタ効果付与モーダル（タイムライン右上の「付与」ボタンから開く）
+    const effectModal = $("effectGrantModal");
+    const effectGrantOpenBtn = $("effectGrantOpenBtn");
+    function openEffectModal() {
+        effectModal.classList.remove("d-none");
+        document.body.classList.add("buff-modal-open");
+        $("effectCaster").focus();
+    }
+    function closeEffectModal() {
+        if (effectModal.classList.contains("d-none")) return;
+        effectModal.classList.add("d-none");
+        document.body.classList.remove("buff-modal-open");
+        // モーダル内の通知だけ消す（成功通知は画面側でそのままフェードさせる）
+        const modalMessage = $("effectModalMessage");
+        modalMessage.className = "alert d-none";
+        modalMessage.textContent = "";
+        effectGrantOpenBtn.focus();
+    }
+    effectGrantOpenBtn.addEventListener("click", openEffectModal);
+    effectModal.querySelectorAll("[data-effect-modal-close]").forEach((b) =>
+        b.addEventListener("click", closeEffectModal));
+    effectModal.addEventListener("click", (ev) => {
+        if (ev.target === effectModal) closeEffectModal(); // 背景クリックで閉じる
+    });
+    document.addEventListener("keydown", (ev) => {
+        if (effectModal.classList.contains("d-none")) return;
+        if (ev.key === "Escape") { closeEffectModal(); return; }
+        if (ev.key !== "Tab") return;
+        // フォーカスをモーダル内に留める
+        const focusables = [...effectModal.querySelectorAll(
+            "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])")]
+            .filter((el) => el.offsetParent !== null);
+        if (!focusables.length) return;
+        const first = focusables[0], last = focusables[focusables.length - 1];
+        if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+        else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+    });
+
+    $("effectForm").addEventListener("submit", async (ev) => {
         ev.preventDefault();
         const targetIds = [...$("effectTargets").querySelectorAll("input:checked")].map((i) => parseInt(i.value, 10));
         if (!targetIds.length) { showMessage("対象を1人以上選んでください。", "warning"); return; }
@@ -456,7 +512,8 @@
             description: $("effectDescription").value.trim() || null,
             remainingTurns: turns("effectTurns", "effectPermanent")
         };
-        update("PUT", "effects", body, "効果を付与しました。");
+        // 成功したらモーダルを閉じる。失敗・競合・切断時は開いたまま通知を見せる
+        if (await update("PUT", "effects", body, "効果を付与しました。")) closeEffectModal();
     });
 
     $("fieldForm").addEventListener("submit", (ev) => {

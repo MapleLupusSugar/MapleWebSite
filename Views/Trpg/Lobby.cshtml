@@ -1,0 +1,117 @@
+@{
+    ViewData["Title"] = "戦闘一覧（ロビー）";
+}
+@*
+    戦闘一覧（ロビー）画面。現状は画面のみでBackEndとは未接続。
+    戦闘一覧を返すAPIがまだ無いため、下のカードはすべてサンプル表示。
+    ナビゲーションやバフ管理画面からのリンクは無く、/Trpg/Lobby 直接URLでのみ開く。
+
+    TODO: 戦闘一覧APIができたら接続する。想定する形（要BackEnd側とすり合わせ）:
+      GET /api/trpg/battles
+      -> [ { "id": 1, "name": "戦闘名", "round": 3, "characterCount": 6,
+             "updatedAt": "2026-12-21T20:00:00+09:00", "status": "active" | "finished" }, ... ]
+    接続時はサンプルカードを実データ描画に差し替え、「この戦闘を開く」で
+    選択した戦闘IDのバフ管理画面へ遷移させる（遷移方法もその時に決める）。
+*@
+<link rel="stylesheet" href="~/css/trpg-buff-manager.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/trpg-lobby.css" asp-append-version="true" />
+
+<div class="buff-app lobby-app">
+    <div class="buff-header">
+        <h1>戦闘一覧</h1>
+        <div class="buff-status">
+            <span class="badge lobby-badge-sample">サンプル表示・未接続</span>
+        </div>
+    </div>
+
+    <p class="lobby-note">
+        ロビー画面の見た目確認用。戦闘一覧APIがまだ無いため、下のカードはすべてサンプルで、ボタンもまだ繋がっていない。
+    </p>
+
+    <section class="card buff-card">
+        <div class="card-header buff-section-header">
+            <span class="buff-section-icon buff-section-icon-lobby" aria-hidden="true">⚔</span>
+            <span>戦闘</span>
+            <span class="buff-section-note">開きたい戦闘を選ぶ</span>
+            <span class="lobby-tools ms-auto">
+                <input type="search" class="form-control lobby-search" placeholder="戦闘名で検索" aria-label="戦闘名で検索" disabled title="未接続のため使えません" />
+                <select class="form-select lobby-sort" aria-label="並び順" disabled title="未接続のため使えません">
+                    <option>更新が新しい順</option>
+                    <option>戦闘ID順</option>
+                    <option>ラウンド順</option>
+                </select>
+            </span>
+        </div>
+        <div class="card-body">
+            <div class="lobby-grid">
+                <article class="lobby-battle-card lobby-battle-active">
+                    <div class="lobby-battle-head">
+                        <span class="lobby-battle-icon" aria-hidden="true">⚔</span>
+                        <div class="lobby-battle-title">
+                            <span class="lobby-battle-name">サンプル戦闘 その1</span>
+                            <span class="lobby-battle-id">戦闘ID 1</span>
+                        </div>
+                        <span class="badge lobby-badge-active">進行中</span>
+                        <span class="badge lobby-badge-sample">サンプル</span>
+                    </div>
+                    <div class="buff-field-card-meta">
+                        <span class="buff-chip buff-chip-remain">ラウンド 3</span>
+                        <span class="buff-chip">参加キャラクター 6人</span>
+                        <span class="buff-chip">更新 2026-12-21 20:00</span>
+                    </div>
+                    <button type="button" class="buff-grant-btn buff-grant-btn-char lobby-open-btn" disabled title="未接続のため開けません">
+                        <span class="buff-grant-btn-icon" aria-hidden="true">▶</span>この戦闘を開く
+                    </button>
+                </article>
+
+                <article class="lobby-battle-card lobby-battle-active">
+                    <div class="lobby-battle-head">
+                        <span class="lobby-battle-icon" aria-hidden="true">⚔</span>
+                        <div class="lobby-battle-title">
+                            <span class="lobby-battle-name">サンプル戦闘 その2（長い名前の例）</span>
+                            <span class="lobby-battle-id">戦闘ID 2</span>
+                        </div>
+                        <span class="badge lobby-badge-active">進行中</span>
+                        <span class="badge lobby-badge-sample">サンプル</span>
+                    </div>
+                    <div class="buff-field-card-meta">
+                        <span class="buff-chip buff-chip-remain">ラウンド 12</span>
+                        <span class="buff-chip">参加キャラクター 9人</span>
+                        <span class="buff-chip">更新 2026-12-20 23:30</span>
+                    </div>
+                    <button type="button" class="buff-grant-btn buff-grant-btn-char lobby-open-btn" disabled title="未接続のため開けません">
+                        <span class="buff-grant-btn-icon" aria-hidden="true">▶</span>この戦闘を開く
+                    </button>
+                </article>
+
+                <article class="lobby-battle-card lobby-battle-finished">
+                    <div class="lobby-battle-head">
+                        <span class="lobby-battle-icon" aria-hidden="true">✓</span>
+                        <div class="lobby-battle-title">
+                            <span class="lobby-battle-name">サンプル戦闘 その3</span>
+                            <span class="lobby-battle-id">戦闘ID 3</span>
+                        </div>
+                        <span class="badge lobby-badge-finished">終了</span>
+                        <span class="badge lobby-badge-sample">サンプル</span>
+                    </div>
+                    <div class="buff-field-card-meta">
+                        <span class="buff-chip">ラウンド 8</span>
+                        <span class="buff-chip">参加キャラクター 5人</span>
+                        <span class="buff-chip">更新 2026-12-19 21:15</span>
+                    </div>
+                    <button type="button" class="buff-btn buff-btn-secondary lobby-open-btn" disabled title="未接続のため開けません">
+                        この戦闘を開く
+                    </button>
+                </article>
+            </div>
+
+            <p class="buff-empty lobby-empty-sample">
+                戦闘が無い場合はこの表示になる想定（空状態の見た目確認用）。
+            </p>
+        </div>
+    </section>
+
+    <p class="buff-footnote">
+        接続は未実装。戦闘一覧APIができたら、サンプル表示を実データに差し替えて「この戦闘を開く」から遷移できるようにする。
+    </p>
+</div>

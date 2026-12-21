@@ -36,6 +36,18 @@ public class TrpgController : Controller
     }
 
     /// <summary>
+    /// 戦闘一覧（ロビー）画面。/Trpg/Lobby
+    /// 現状は画面のみで、BackEndとは未接続（戦闘一覧APIが無いためサンプル表示）。
+    /// ナビゲーション等からのリンクは無く、直接URLでのみ開く。
+    /// TODO: 戦闘一覧APIができたら、ここで一覧を取得してViewへ渡すか、
+    ///       画面側JSから /Trpg/Api/battles 等を叩く形に接続する。
+    /// </summary>
+    public IActionResult Lobby()
+    {
+        return View();
+    }
+
+    /// <summary>
     /// /Trpg/Api/{path} を BackEnd の /api/trpg/{path} へそのまま中継する。
     /// 例: PUT /Trpg/Api/effects -> PUT {Trpg:ApiBaseUrl}/api/trpg/effects
     /// 戦闘状態取得GETはBackEnd側で未定義のため、画面は取得失敗時に手動モードへ切り替える。

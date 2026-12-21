@@ -22,7 +22,7 @@
 
     const BATTLE_ID = parseInt(app.dataset.battleId, 10) || 1; // 設定 Trpg:BattleId（表示のみ、編集不可）
 
-    // 付与フォームの折りたたみ（状態はセッション中だけ記憶、初期は展開）
+    // 付与フォームの折りたたみ（状態はセッション中だけ記憶、初期は畳んだ状態）
     document.querySelectorAll(".buff-collapse-btn").forEach((btn) => {
         const body = $(btn.dataset.collapseTarget);
         if (!body) return;
@@ -32,7 +32,7 @@
             btn.setAttribute("aria-expanded", String(!collapsed));
             btn.textContent = collapsed ? "開く" : "畳む";
         };
-        try { apply(sessionStorage.getItem(key) === "1"); } catch { apply(false); }
+        try { apply(sessionStorage.getItem(key) !== "0"); } catch { apply(true); }
         btn.addEventListener("click", () => {
             const collapsed = !body.classList.contains("d-none");
             apply(collapsed);

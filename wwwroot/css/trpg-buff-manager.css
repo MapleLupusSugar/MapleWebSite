@@ -47,7 +47,7 @@
     background-image: repeating-linear-gradient(to right, var(--bs-border-color) 0 1px, transparent 1px calc(100% / var(--buff-horizon, 5))); }
 .buff-chart-axis { color: var(--bs-secondary-color); font-size: .75rem; }
 .buff-chart-axis .buff-chart-lane { flex-direction: row; justify-content: space-between; background: none; }
-.buff-bar { position: relative; min-width: 3.5rem; max-width: 100%; padding: .1rem .45rem; border-radius: .25rem;
+.buff-bar { cursor: help; position: relative; min-width: 3.5rem; max-width: 100%; padding: .1rem .45rem; border-radius: .25rem;
     color: #fff; background: var(--bs-primary); font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .buff-bar-warn { background: var(--bs-warning); color: #000; }
 .buff-bar-soon { background: var(--bs-danger); }
@@ -69,3 +69,13 @@
     #message { transition: none; }
     #message.buff-message-fading { transform: none; }
 }
+
+/* 効果バーの説明ツールチップ（マウスオーバー/フォーカス/タップで表示） */
+.buff-bar:focus-visible { outline: 3px solid var(--bs-primary); outline-offset: 2px; }
+.buff-tooltip { position: fixed; z-index: 1080; max-width: min(20rem, calc(100vw - 1rem));
+    padding: .5rem .65rem; border-radius: .5rem; pointer-events: none;
+    background: var(--bs-dark); color: #fff; font-size: .85rem; line-height: 1.45;
+    box-shadow: 0 .35rem 1rem rgba(0,0,0,.3); overflow-wrap: anywhere; }
+.buff-tooltip-title { font-weight: 700; }
+.buff-tooltip-meta { opacity: .8; font-size: .8rem; }
+.buff-tooltip-desc { margin-top: .25rem; white-space: pre-wrap; }

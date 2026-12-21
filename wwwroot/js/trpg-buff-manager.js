@@ -197,6 +197,98 @@
     }
 
 
+    // タイムラインのバーにマウスオーバー/フォーカス/タップで説明ツールチップを出す
+    const effectTooltip = document.createElement("div");
+    effectTooltip.className = "buff-tooltip";
+    effectTooltip.setAttribute("role", "tooltip");
+    effectTooltip.hidden = true;
+    document.body.appendChild(effectTooltip);
+    let tooltipPinnedBar = null; // タップで固定表示中のバー
+
+    function effectRemainingLabel(e) {
+        if (e.remainingKnown === false) return "残り不明";
+        if (e.remainingTurns === null || e.remainingTurns === undefined) return "永続";
+        return `残り${e.remainingTurns}ターン`;
+    }
+    function effectSummary(e) {
+        const desc = (e.description ?? "").trim();
+        return `${e.name ?? ""}。対象: ${charName(e.targetId)}、術者: ${charName(e.casterId)}、${effectRemainingLabel(e)}。${desc || "説明なし"}`;
+    }
+    function showEffectTooltip(bar, x, y) {
+        const e = state.effects[Number(bar.dataset.effectIdx)];
+        if (!e) { hideEffectTooltip(); return; }
+        // ユーザー入力（効果名・説明）はtextContentで入れてHTMLとして解釈させない
+        effectTooltip.textContent = "";
+        const title = document.createElement("div");
+        title.className = "buff-tooltip-title";
+        title.textContent = e.name ?? "";
+        const meta = document.createElement("div");
+        meta.className = "buff-tooltip-meta";
+        meta.textContent = `対象: ${charName(e.targetId)} / 術者: ${charName(e.casterId)} / ${effectRemainingLabel(e)}`;
+        const desc = document.createElement("div");
+        desc.className = "buff-tooltip-desc";
+        desc.textContent = (e.description ?? "").trim() || "（説明なし）";
+        effectTooltip.append(title, meta, desc);
+        effectTooltip.hidden = false;
+        moveEffectTooltip(x, y);
+    }
+    function moveEffectTooltip(x, y) {
+        if (effectTooltip.hidden) return;
+        const margin = 8, offset = 14;
+        const w = effectTooltip.offsetWidth, h = effectTooltip.offsetHeight;
+        let left = x + offset, top = y + offset;
+        if (left + w > window.innerWidth - margin) left = x - w - offset;
+        if (top + h > window.innerHeight - margin) top = y - h - offset;
+        effectTooltip.style.left = `${Math.max(margin, left)}px`;
+        effectTooltip.style.top = `${Math.max(margin, top)}px`;
+    }
+    function hideEffectTooltip() {
+        effectTooltip.hidden = true;
+        tooltipPinnedBar = null;
+    }
+    // バーはポーリング再描画で差し替わるため、親要素への委任で受ける
+    (function initEffectTooltip() {
+        const chart = $("effectChart");
+        if (!chart) return;
+        const barOf = (ev) => ev.target.closest ? ev.target.closest(".buff-bar") : null;
+        chart.addEventListener("mouseover", (ev) => {
+            const bar = barOf(ev);
+            if (bar && !tooltipPinnedBar) showEffectTooltip(bar, ev.clientX, ev.clientY);
+        });
+        chart.addEventListener("mousemove", (ev) => {
+            const bar = barOf(ev);
+            if (!bar) return;
+            if (effectTooltip.hidden && !tooltipPinnedBar) showEffectTooltip(bar, ev.clientX, ev.clientY);
+            else if (!tooltipPinnedBar) moveEffectTooltip(ev.clientX, ev.clientY);
+        });
+        chart.addEventListener("mouseout", (ev) => {
+            const bar = barOf(ev);
+            if (bar && !tooltipPinnedBar && !bar.contains(ev.relatedTarget)) hideEffectTooltip();
+        });
+        chart.addEventListener("focusin", (ev) => {
+            const bar = barOf(ev);
+            if (!bar) return;
+            const r = bar.getBoundingClientRect();
+            showEffectTooltip(bar, r.left, r.bottom);
+        });
+        chart.addEventListener("focusout", (ev) => {
+            if (barOf(ev) && !tooltipPinnedBar) hideEffectTooltip();
+        });
+        // タッチ等: タップで表示/非表示を切り替える
+        chart.addEventListener("click", (ev) => {
+            const bar = barOf(ev);
+            if (!bar) return;
+            if (tooltipPinnedBar === bar) { hideEffectTooltip(); return; }
+            tooltipPinnedBar = bar;
+            showEffectTooltip(bar, ev.clientX, ev.clientY);
+            tooltipPinnedBar = bar; // show側で解除されないよう再設定
+        });
+        document.addEventListener("click", (ev) => {
+            if (tooltipPinnedBar && !chart.contains(ev.target)) hideEffectTooltip();
+        });
+        window.addEventListener("scroll", () => { if (!tooltipPinnedBar) hideEffectTooltip(); }, true);
+    })();
+
     // キャラクタ効果タイムライン: 対象ごとに残りターン分のバーを引く
     function renderEffectChart() {
         const el = $("effectChart");
@@ -217,17 +309,19 @@
                 (a.remainingTurns ?? Infinity) - (b.remainingTurns ?? Infinity));
             const bars = mine.length ? mine.map((e) => {
                 const label = `${esc(e.name)}（術者: ${esc(charName(e.casterId))}）`;
+                // マウスオーバーで説明ツールチップ（委任ハンドラが data-effect-idx で引く）
+                const attrs = `tabindex="0" data-effect-idx="${effects.indexOf(e)}" aria-label="${esc(effectSummary(e))}"`;
                 if (e.remainingKnown === false) {
-                    return `<div class="buff-bar buff-bar-unknown" title="${label}">${label} 残り不明</div>`;
+                    return `<div class="buff-bar buff-bar-unknown" ${attrs}>${label} 残り不明</div>`;
                 }
                 if (e.remainingTurns === null || e.remainingTurns === undefined) {
-                    return `<div class="buff-bar buff-bar-permanent" title="${label} 永続">${label} ∞ 永続</div>`;
+                    return `<div class="buff-bar buff-bar-permanent" ${attrs}>${label} ∞ 永続</div>`;
                 }
                 const t = e.remainingTurns;
                 const cls = t <= 1 ? " buff-bar-soon" : t === 2 ? " buff-bar-warn" : "";
                 const width = Math.min(t, horizon) / horizon * 100;
                 const clipped = t > horizon ? " »" : "";
-                return `<div class="buff-bar${cls}" style="width:${width}%" title="${label} 残り${t}ターン">${label} 残り${t}ターン${clipped}</div>`;
+                return `<div class="buff-bar${cls}" style="width:${width}%" ${attrs}>${label} 残り${t}ターン${clipped}</div>`;
             }).join("") : `<div class="buff-chart-empty">効果なし</div>`;
             return `<div class="buff-chart-row"><div class="buff-chart-name">${esc(charName(targetId))}</div>
                 <div class="buff-chart-lane" style="--buff-horizon:${horizon}">${bars}</div></div>`;

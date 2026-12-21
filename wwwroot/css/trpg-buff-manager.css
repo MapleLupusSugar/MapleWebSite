@@ -47,8 +47,14 @@
     background-image: repeating-linear-gradient(to right, var(--bs-border-color) 0 1px, transparent 1px calc(100% / var(--buff-horizon, 5))); }
 .buff-chart-axis { color: var(--bs-secondary-color); font-size: .75rem; }
 .buff-chart-axis .buff-chart-lane { flex-direction: row; justify-content: space-between; background: none; }
-.buff-bar { cursor: help; position: relative; min-width: 3.5rem; max-width: 100%; padding: .1rem .45rem; border-radius: .25rem;
-    color: #fff; background: var(--bs-primary); font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.buff-bar { cursor: help; position: relative; display: flex; align-items: center; gap: .35rem; min-width: 3.5rem; max-width: 100%; padding: .1rem .45rem; border-radius: .25rem;
+    color: #fff; background: var(--bs-primary); font-size: .85rem; white-space: nowrap; overflow: hidden; }
+.buff-bar-label { overflow: hidden; text-overflow: ellipsis; }
+.buff-bar-remove { margin-left: auto; flex: none; border: 0; padding: 0 .3rem; border-radius: .25rem; line-height: 1.2;
+    background: rgba(0,0,0,.18); color: inherit; font-size: .95rem; cursor: pointer; }
+.buff-bar-remove:hover:not(:disabled) { background: var(--bs-danger); color: #fff; }
+.buff-bar-remove:disabled { opacity: .45; cursor: not-allowed; }
+.buff-bar-remove:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .buff-bar-warn { background: var(--bs-warning); color: #000; }
 .buff-bar-soon { background: var(--bs-danger); }
 .buff-bar-permanent { width: 100%; color: var(--bs-body-color);

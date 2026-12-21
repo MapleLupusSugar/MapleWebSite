@@ -1,7 +1,7 @@
 // TRPGバフ管理ツール（ブラウザ側）
 // BackEnd更新系API（TRPG_API_DESIGN v0.1）へ WebApp の中継 /Trpg/Api/* 経由でアクセスする。
 // 戦闘状態取得GETは未定義のため、GET /Trpg/Api/battles/{id} が成功したら自動同期、
-// 失敗中は手動モード（ID・revision手入力）で更新系だけ操作できる。
+// 失敗中は手動モード（ID手入力）で更新系だけ操作できる。戦闘IDは設定値の表示のみ、revisionは保存値のみ使う。
 (function () {
     "use strict";
 
@@ -20,7 +20,7 @@
     const STATUS_LABEL = { 0: "未行動", 1: "行動中", 2: "行動済" };
     const STATUS_CLASS = { 0: "bg-secondary", 1: "bg-success", 2: "bg-dark" };
 
-    $("battleId").value = app.dataset.battleId || 1;
+    const BATTLE_ID = parseInt(app.dataset.battleId, 10) || 1; // 設定 Trpg:BattleId（表示のみ、編集不可）
 
     // 付与フォームの折りたたみ（状態はセッション中だけ記憶、初期は展開）
     document.querySelectorAll(".buff-collapse-btn").forEach((btn) => {
@@ -63,21 +63,16 @@
     }
     function clearMessage() { $("message").className = "alert d-none"; }
 
-    function battleId() { return parseInt($("battleId").value, 10) || 1; }
+    function battleId() { return BATTLE_ID; }
     function manualMode() { return $("manualMode").checked; }
-    function currentRevision() {
-        if (manualMode() || state.revision === null) {
-            return parseInt($("manualRevision").value, 10) || 0;
-        }
-        return state.revision;
-    }
-    // revisionの保存: 状態と手動入力欄の両方へ反映し、次回更新・ポーリングで使う
+    // revisionは手入力させず保存値だけを使う。初回GET同期前は未取得のため0を送る（従来の初期値と同じ）
+    function currentRevision() { return state.revision ?? 0; }
+    // revisionの保存: 次回更新・ポーリングで使う
     function saveRevision(value) {
         if (value === null || value === undefined || value === "") return false;
         const n = Number(value);
         if (!Number.isInteger(n) || n < 0) return false;
         state.revision = n;
-        $("manualRevision").value = n;
         return true;
     }
     // レスポンス本文（あれば）からrevisionを取り出して保存する
@@ -225,7 +220,7 @@
         badge.textContent = state.connected ? "接続中" : "切断中（最終取得情報を表示）";
         badge.className = `badge ${state.connected ? "bg-success" : "bg-danger"}`;
         $("roundLabel").textContent = state.round ?? "-";
-        $("revisionLabel").textContent = state.revision ?? $("manualRevision").value;
+        $("revisionLabel").textContent = state.revision ?? "-";
 
         // グループ（カード型GUI: 状態色・メンバーチップ・進捗ピップ、押して手番切替）
         const ga = $("groupsArea");
@@ -395,8 +390,6 @@
         update("POST", `battles/${battleId()}/redo`, {}, "Redoしました。"));
     $("refreshBtn").addEventListener("click", refresh);
     $("manualMode").addEventListener("change", render);
-    $("manualRevision").addEventListener("change", () => saveRevision($("manualRevision").value));
-    $("battleId").addEventListener("change", () => { state.revision = null; refresh(true); });
 
     refresh();
     // ポーリング間隔は appsettings の Trpg:PollingIntervalSeconds（秒、既定2秒）。

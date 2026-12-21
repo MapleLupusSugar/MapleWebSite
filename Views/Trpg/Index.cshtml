@@ -8,6 +8,7 @@
         <h1>バフ管理</h1>
         <div class="buff-status">
             <span id="connBadge" class="badge bg-secondary">接続確認中</span>
+            <span>戦闘ID <strong id="battleIdLabel">@ViewData["BattleId"]</strong></span>
             <span>ラウンド <strong id="roundLabel">-</strong></span>
             <span>revision <strong id="revisionLabel">-</strong></span>
         </div>
@@ -31,17 +32,9 @@
     <section class="card buff-card">
         <div class="card-body">
             <div class="row g-2 align-items-end">
-                <div class="col-auto">
-                    <label class="form-label" for="battleId">戦闘ID</label>
-                    <input id="battleId" type="number" min="1" class="form-control" />
-                </div>
-                <div class="col-auto">
-                    <label class="form-label" for="manualRevision">revision（手動）</label>
-                    <input id="manualRevision" type="number" min="0" class="form-control" value="0" />
-                </div>
                 <div class="col-auto form-check mb-2">
                     <input id="manualMode" type="checkbox" class="form-check-input" />
-                    <label class="form-check-label" for="manualMode">手動モード（GET未実装の間、IDとrevisionを手入力して更新系APIを叩く）</label>
+                    <label class="form-check-label" for="manualMode">手動モード（GET未実装の間、IDを手入力して更新系APIを叩く）</label>
                 </div>
                 <div class="col-auto">
                     <button id="refreshBtn" type="button" class="btn btn-outline-primary">再取得</button>
@@ -170,7 +163,7 @@
     </section>
 
     <p class="text-muted small">
-        戦闘状態取得GETはBackEnd側で未定義のため、取得できない間は「手動モード」でIDとrevisionを指定して更新系API（付与・剥奪・手番・ラウンド・Undo/Redo）を操作する。
+        戦闘状態取得GETはBackEnd側で未定義のため、取得できない間は「手動モード」でIDを指定して更新系API（付与・剥奪・手番・ラウンド・Undo/Redo）を操作する。
         GETが実装されれば2秒ポーリングで自動同期する想定。
     </p>
 </div>

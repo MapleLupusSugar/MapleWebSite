@@ -71,6 +71,22 @@
         }
         return state.revision;
     }
+    // revisionの保存: 状態と手動入力欄の両方へ反映し、次回更新・ポーリングで使う
+    function saveRevision(value) {
+        if (value === null || value === undefined || value === "") return false;
+        const n = Number(value);
+        if (!Number.isInteger(n) || n < 0) return false;
+        state.revision = n;
+        $("manualRevision").value = n;
+        return true;
+    }
+    // レスポンス本文（あれば）からrevisionを取り出して保存する
+    function saveRevisionFrom(data) {
+        if (!data || typeof data !== "object") return false;
+        const root = pick(data, "data", "Data", "result", "Result") || data;
+        const battle = pick(root, "battle", "Battle") || root;
+        return saveRevision(pick(battle, "revision", "Revision"));
+    }
     function canUpdate() { return state.connected || manualMode(); }
 
     async function api(method, path, body) {
@@ -85,12 +101,17 @@
         if (!res.ok) {
             const msg = pick(data, "errorMessage", "ErrorMessage", "message") || `HTTP ${res.status}`;
             const code = pick(data, "errorCode", "ErrorCode");
-            throw new Error(code ? `${msg} (${code})` : msg);
+            const err = new Error(code ? `${msg} (${code})` : msg);
+            err.status = res.status;
+            err.code = code;
+            throw err;
         }
+        if (res.status === 204) return { unchanged: true }; // revision一致（本文なし）
         return data;
     }
 
-    // 更新系API共通: revisionを付けて送り、成功したら再取得（手動時はrevisionを+1）
+    // 更新系API共通: 保存済みrevisionを付けて送る。正常時レスポンスは本文なし（設計書）で
+    // 更新1回につきREVISIONが1加算されるため、成功したら保存値を+1する（本文にあればそちらを優先）
     async function update(method, path, body, doneText, onSuccess) {
         if (!canUpdate()) {
             showMessage("通信切断中は更新できません。手動モードにするか、接続を回復してください。", "warning");
@@ -98,20 +119,25 @@
         }
         clearMessage();
         try {
+            const sentRevision = currentRevision();
+            let result;
             if (method === "DELETE") {
-                await api(method, `${path}?revision=${currentRevision()}`);
+                result = await api(method, `${path}?revision=${sentRevision}`);
             } else {
-                await api(method, path, { ...(body || {}), revision: currentRevision() });
+                result = await api(method, path, { ...(body || {}), revision: sentRevision });
             }
-            if (manualMode() || state.revision === null) {
-                $("manualRevision").value = currentRevision() + 1;
-            }
+            if (!saveRevisionFrom(result)) saveRevision(sentRevision + 1);
             showMessage(doneText, "success");
             if (onSuccess) onSuccess();
             await refresh();
         } catch (e) {
-            showMessage(`失敗: ${e.message}`, "danger");
-            await refresh();
+            if (e.status === 409 || e.code === "REVISION_CONFLICT") {
+                showMessage("revisionが競合しました。最新の戦闘状態を取得し直します。もう一度操作してください。", "warning");
+                await refresh(true); // 保存値を渡さず全取得して正しいrevisionへ同期
+            } else {
+                showMessage(`失敗: ${e.message}`, "danger");
+                await refresh();
+            }
         }
     }
 
@@ -119,7 +145,7 @@
         const root = pick(raw, "data", "Data", "result", "Result") || raw || {};
         const battle = pick(root, "battle", "Battle") || root;
         state.round = pick(battle, "round", "Round");
-        state.revision = pick(battle, "revision", "Revision");
+        saveRevision(pick(battle, "revision", "Revision")); // 無ければ保存済みの値を保持
         state.characters = (pick(root, "characters", "Characters") || []).map((c) => ({
             id: pick(c, "id", "Id"),
             name: pick(c, "name", "Name") || `#${pick(c, "id", "Id")}`,
@@ -295,13 +321,16 @@
             b.addEventListener("click", () => update("DELETE", `field-effects/${b.dataset.delField}`, undefined, "フィールド効果を剥奪しました。")));
     }
 
-    async function refresh() {
+    // 保存済みrevisionを渡して取得する（一致すれば204で保持状態のまま、不一致なら全状態が返る）
+    async function refresh(forceFull) {
         try {
-            const data = await api("GET", `battles/${battleId()}`);
-            normalize(data);
-            state.localEffects = []; // 同期できたので手動分の仮表示は破棄
+            const query = !forceFull && state.revision !== null ? `?revision=${state.revision}` : "";
+            const data = await api("GET", `battles/${battleId()}${query}`);
+            if (!(data && data.unchanged)) {
+                normalize(data);
+                state.localEffects = []; // 同期できたので手動分の仮表示は破棄
+            }
             state.connected = true;
-            if (state.revision !== null) $("manualRevision").value = state.revision;
         } catch {
             state.connected = false;
         }
@@ -366,7 +395,8 @@
         update("POST", `battles/${battleId()}/redo`, {}, "Redoしました。"));
     $("refreshBtn").addEventListener("click", refresh);
     $("manualMode").addEventListener("change", render);
-    $("battleId").addEventListener("change", refresh);
+    $("manualRevision").addEventListener("change", () => saveRevision($("manualRevision").value));
+    $("battleId").addEventListener("change", () => { state.revision = null; refresh(true); });
 
     refresh();
     // ポーリング間隔は appsettings の Trpg:PollingIntervalSeconds（秒、既定2秒）。

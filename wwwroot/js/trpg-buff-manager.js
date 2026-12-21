@@ -421,12 +421,6 @@
         targets.innerHTML = state.characters.map((c) =>
             `<label class="form-check"><input type="checkbox" class="form-check-input" value="${c.id}" ${checked.has(String(c.id)) ? "checked" : ""}> ${esc(c.name)}</label>`).join("");
 
-        // 効果一覧
-        $("effectsBody").innerHTML = state.effects.length ? state.effects.map((e) => `<tr>
-            <td>${esc(charName(e.targetId))}</td><td>${esc(e.name)}</td><td>${esc(charName(e.casterId))}</td>
-            <td>${turnsLabel(e.remainingTurns)}</td><td>${esc(e.description)}</td>
-            <td><button type="button" class="btn btn-sm btn-outline-danger" data-del-effect="${e.id}">剥奪</button></td></tr>`).join("")
-            : `<tr><td colspan="6" class="text-muted">有効な効果はありません</td></tr>`;
         // フィールド効果はカード表示（ホバーで説明、×で剥奪）
         $("fieldEffectsArea").innerHTML = state.fieldEffects.length
             ? `<div class="buff-field-grid">${state.fieldEffects.map((e, idx) => {
@@ -449,8 +443,6 @@
             }).join("")}</div>`
             : `<p class="text-muted mb-0">有効なフィールド効果はありません</p>`;
         renderEffectChart();
-        document.querySelectorAll("[data-del-effect]").forEach((b) =>
-            b.addEventListener("click", () => update("DELETE", `effects/${b.dataset.delEffect}`, undefined, "効果を剥奪しました。")));
     }
 
     // 保存済みrevisionを渡して取得する（一致すれば204で保持状態のまま、不一致なら全状態が返る）

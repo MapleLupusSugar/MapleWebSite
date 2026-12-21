@@ -34,6 +34,16 @@
     </section>
 
     <section class="card buff-card">
+        <div class="card-header buff-field-header"><span class="buff-field-header-icon" aria-hidden="true">◎</span><span>有効なフィールド効果</span><span class="text-muted small">（カードに触れると説明、×で剥奪）</span></div>
+        <div class="card-body" id="fieldEffectsArea"><p class="text-muted mb-0">未取得</p></div>
+    </section>
+
+    <section class="card buff-card">
+        <div class="card-header">行動グループ <span class="text-muted small">（グループを押すと手番開始 / 終了を切り替え）</span></div>
+        <div class="card-body" id="groupsArea"><p class="text-muted mb-0">戦闘状態を取得できていません。</p></div>
+    </section>
+
+    <section class="card buff-card">
         <div class="card-body">
             <div class="row g-2 align-items-end">
                 <div class="col-auto">
@@ -46,26 +56,6 @@
                 <button id="redoBtn" type="button" class="btn btn-outline-secondary">Redo</button>
             </div>
         </div>
-    </section>
-
-    <section class="card buff-card">
-        <div class="card-header">行動グループ <span class="text-muted small">（グループを押すと手番開始 / 終了を切り替え）</span></div>
-        <div class="card-body" id="groupsArea"><p class="text-muted mb-0">戦闘状態を取得できていません。</p></div>
-    </section>
-
-    <section class="card buff-card">
-        <div class="card-header">有効なキャラクタ効果</div>
-        <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
-                <thead><tr><th>対象</th><th>効果名</th><th>術者</th><th>残り</th><th>説明</th><th></th></tr></thead>
-                <tbody id="effectsBody"><tr><td colspan="6" class="text-muted">未取得</td></tr></tbody>
-            </table>
-        </div>
-    </section>
-
-    <section class="card buff-card">
-        <div class="card-header buff-field-header"><span class="buff-field-header-icon" aria-hidden="true">◎</span><span>有効なフィールド効果</span><span class="text-muted small">（カードに触れると説明、×で剥奪）</span></div>
-        <div class="card-body" id="fieldEffectsArea"><p class="text-muted mb-0">未取得</p></div>
     </section>
 
     <p class="text-muted small">

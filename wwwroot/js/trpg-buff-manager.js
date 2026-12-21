@@ -22,24 +22,6 @@
 
     const BATTLE_ID = parseInt(app.dataset.battleId, 10) || 1; // 設定 Trpg:BattleId（表示のみ、編集不可）
 
-    // 付与フォームの折りたたみ（状態はセッション中だけ記憶、初期は畳んだ状態）
-    document.querySelectorAll(".buff-collapse-btn").forEach((btn) => {
-        const body = $(btn.dataset.collapseTarget);
-        if (!body) return;
-        const key = `buff-collapse:${btn.dataset.collapseTarget}`;
-        const apply = (collapsed) => {
-            body.classList.toggle("d-none", collapsed);
-            btn.setAttribute("aria-expanded", String(!collapsed));
-            btn.textContent = collapsed ? "開く" : "畳む";
-        };
-        try { apply(sessionStorage.getItem(key) !== "0"); } catch { apply(true); }
-        btn.addEventListener("click", () => {
-            const collapsed = !body.classList.contains("d-none");
-            apply(collapsed);
-            try { sessionStorage.setItem(key, collapsed ? "1" : "0"); } catch { /* 記憶できなくても動作は継続 */ }
-        });
-    });
-
     function pick(obj, ...names) {
         for (const n of names) {
             if (obj && obj[n] !== undefined && obj[n] !== null) return obj[n];
@@ -69,9 +51,11 @@
     function messageElements() {
         // モーダル表示中は背後の通知が見えないため、モーダル内にも同じ通知を出す
         const els = [$("message")];
-        const modal = $("effectGrantModal");
-        const modalMessage = $("effectModalMessage");
-        if (modal && modalMessage && !modal.classList.contains("d-none")) els.push(modalMessage);
+        for (const [modalId, messageId] of [["effectGrantModal", "effectModalMessage"], ["fieldGrantModal", "fieldModalMessage"]]) {
+            const modal = $(modalId);
+            const modalMessage = $(messageId);
+            if (modal && modalMessage && !modal.classList.contains("d-none")) els.push(modalMessage);
+        }
         return els;
     }
     function showMessage(text, kind) {
@@ -95,7 +79,7 @@
     }
     function clearMessage() {
         cancelMessageTimers();
-        for (const id of ["message", "effectModalMessage"]) {
+        for (const id of ["message", "effectModalMessage", "fieldModalMessage"]) {
             const el = $(id);
             if (!el) continue;
             el.className = "alert d-none";
@@ -209,6 +193,7 @@
             centerY: pick(e, "centerY", "CenterY"),
             radius: pick(e, "radius", "Radius"),
             remainingTurns: pick(e, "remainingTurns", "RemainingTurns"),
+            remainingKnown: "remainingTurns" in e || "RemainingTurns" in e,
             description: pick(e, "description", "Description")
         }));
     }
@@ -231,17 +216,26 @@
         const desc = (e.description ?? "").trim();
         return `${e.name ?? ""}。対象: ${charName(e.targetId)}、術者: ${charName(e.casterId)}、${effectRemainingLabel(e)}。${desc || "説明なし"}`;
     }
-    function showEffectTooltip(bar, x, y) {
-        const e = state.effects[Number(bar.dataset.effectIdx)];
+    function fieldSummary(e) {
+        const desc = (e.description ?? "").trim();
+        return `${e.name ?? ""}。術者: ${charName(e.casterId)}、中心 (${e.centerX}, ${e.centerY})、半径${e.radius}m、${effectRemainingLabel(e)}。${desc || "説明なし"}`;
+    }
+    // キャラクタ効果バーとフィールド効果カードで共通の説明ツールチップ
+    function showEffectTooltip(el, x, y) {
+        const isField = el.dataset.fieldIdx !== undefined;
+        const e = isField ? state.fieldEffects[Number(el.dataset.fieldIdx)]
+                          : state.effects[Number(el.dataset.effectIdx)];
         if (!e) { hideEffectTooltip(); return; }
         // ユーザー入力（効果名・説明）はtextContentで入れてHTMLとして解釈させない
         effectTooltip.textContent = "";
         const title = document.createElement("div");
         title.className = "buff-tooltip-title";
-        title.textContent = e.name ?? "";
+        title.textContent = `${isField ? "◎ " : "✦ "}${e.name ?? ""}`;
         const meta = document.createElement("div");
         meta.className = "buff-tooltip-meta";
-        meta.textContent = `対象: ${charName(e.targetId)} / 術者: ${charName(e.casterId)} / ${effectRemainingLabel(e)}`;
+        meta.textContent = isField
+            ? `術者: ${charName(e.casterId)} / 中心 (${e.centerX}, ${e.centerY}) / 半径${e.radius}m / ${effectRemainingLabel(e)}`
+            : `対象: ${charName(e.targetId)} / 術者: ${charName(e.casterId)} / ${effectRemainingLabel(e)}`;
         const desc = document.createElement("div");
         desc.className = "buff-tooltip-desc";
         desc.textContent = (e.description ?? "").trim() || "（説明なし）";
@@ -263,56 +257,60 @@
         effectTooltip.hidden = true;
         tooltipPinnedBar = null;
     }
-    // バーはポーリング再描画で差し替わるため、親要素への委任で受ける
+    // バー/カードはポーリング再描画で差し替わるため、親要素への委任で受ける
     (function initEffectTooltip() {
-        const chart = $("effectChart");
-        if (!chart) return;
-        const barOf = (ev) => ev.target.closest ? ev.target.closest(".buff-bar") : null;
-        chart.addEventListener("mouseover", (ev) => {
-            const bar = barOf(ev);
-            if (bar && !tooltipPinnedBar) showEffectTooltip(bar, ev.clientX, ev.clientY);
-        });
-        chart.addEventListener("mousemove", (ev) => {
-            const bar = barOf(ev);
-            if (!bar) return;
-            if (effectTooltip.hidden && !tooltipPinnedBar) showEffectTooltip(bar, ev.clientX, ev.clientY);
-            else if (!tooltipPinnedBar) moveEffectTooltip(ev.clientX, ev.clientY);
-        });
-        chart.addEventListener("mouseout", (ev) => {
-            const bar = barOf(ev);
-            if (bar && !tooltipPinnedBar && !bar.contains(ev.relatedTarget)) hideEffectTooltip();
-        });
-        chart.addEventListener("focusin", (ev) => {
-            const bar = barOf(ev);
-            if (!bar) return;
-            const r = bar.getBoundingClientRect();
-            showEffectTooltip(bar, r.left, r.bottom);
-        });
-        chart.addEventListener("focusout", (ev) => {
-            const bar = barOf(ev);
-            if (bar && !tooltipPinnedBar && !bar.contains(ev.relatedTarget)) hideEffectTooltip();
-        });
-        // タッチ等: タップで表示/非表示を切り替える
-        chart.addEventListener("click", (ev) => {
-            const bar = barOf(ev);
-            if (!bar) return;
-            // バー右端の×: 確認してから剥奪（タップ固定の切り替えとは分ける）
-            const removeBtn = ev.target.closest ? ev.target.closest(".buff-bar-remove") : null;
-            if (removeBtn) {
-                const e = state.effects[Number(bar.dataset.effectIdx)];
-                hideEffectTooltip();
-                if (!e || e.id === undefined || e.id === null) return;
-                if (!window.confirm(`「${e.name ?? ""}」を剥奪しますか？`)) return;
-                update("DELETE", `effects/${e.id}`, undefined, "効果を剥奪しました。");
-                return;
-            }
-            if (tooltipPinnedBar === bar) { hideEffectTooltip(); return; }
-            tooltipPinnedBar = bar;
-            showEffectTooltip(bar, ev.clientX, ev.clientY);
-            tooltipPinnedBar = bar; // show側で解除されないよう再設定
-        });
+        const containers = [$("effectChart"), $("fieldEffectsArea")].filter(Boolean);
+        if (!containers.length) return;
+        const targetOf = (ev) => ev.target.closest ? ev.target.closest(".buff-bar, .buff-field-card") : null;
+        for (const container of containers) {
+            container.addEventListener("mouseover", (ev) => {
+                const el = targetOf(ev);
+                if (el && !tooltipPinnedBar) showEffectTooltip(el, ev.clientX, ev.clientY);
+            });
+            container.addEventListener("mousemove", (ev) => {
+                const el = targetOf(ev);
+                if (!el) return;
+                if (effectTooltip.hidden && !tooltipPinnedBar) showEffectTooltip(el, ev.clientX, ev.clientY);
+                else if (!tooltipPinnedBar) moveEffectTooltip(ev.clientX, ev.clientY);
+            });
+            container.addEventListener("mouseout", (ev) => {
+                const el = targetOf(ev);
+                if (el && !tooltipPinnedBar && !el.contains(ev.relatedTarget)) hideEffectTooltip();
+            });
+            container.addEventListener("focusin", (ev) => {
+                const el = targetOf(ev);
+                if (!el) return;
+                const r = el.getBoundingClientRect();
+                showEffectTooltip(el, r.left, r.bottom);
+            });
+            container.addEventListener("focusout", (ev) => {
+                const el = targetOf(ev);
+                if (el && !tooltipPinnedBar && !el.contains(ev.relatedTarget)) hideEffectTooltip();
+            });
+            // タッチ等: タップで表示/非表示を切り替える。×は確認してから剥奪
+            container.addEventListener("click", (ev) => {
+                const el = targetOf(ev);
+                if (!el) return;
+                const removeBtn = ev.target.closest ? ev.target.closest(".buff-bar-remove, .buff-field-remove") : null;
+                if (removeBtn) {
+                    const isField = el.dataset.fieldIdx !== undefined;
+                    const e = isField ? state.fieldEffects[Number(el.dataset.fieldIdx)]
+                                      : state.effects[Number(el.dataset.effectIdx)];
+                    hideEffectTooltip();
+                    if (!e || e.id === undefined || e.id === null) return;
+                    if (!window.confirm(`「${e.name ?? ""}」を剥奪しますか？`)) return;
+                    if (isField) update("DELETE", `field-effects/${e.id}`, undefined, "フィールド効果を剥奪しました。");
+                    else update("DELETE", `effects/${e.id}`, undefined, "効果を剥奪しました。");
+                    return;
+                }
+                if (tooltipPinnedBar === el) { hideEffectTooltip(); return; }
+                tooltipPinnedBar = el;
+                showEffectTooltip(el, ev.clientX, ev.clientY);
+                tooltipPinnedBar = el; // show側で解除されないよう再設定
+            });
+        }
         document.addEventListener("click", (ev) => {
-            if (tooltipPinnedBar && !chart.contains(ev.target)) hideEffectTooltip();
+            if (tooltipPinnedBar && !containers.some((c) => c.contains(ev.target))) hideEffectTooltip();
         });
         window.addEventListener("scroll", () => { if (!tooltipPinnedBar) hideEffectTooltip(); }, true);
     })();
@@ -366,6 +364,7 @@
         badge.textContent = state.connected ? "接続中" : "切断中（最終取得情報を表示）";
         badge.className = `badge ${state.connected ? "bg-success" : "bg-danger"}`;
         $("effectGrantOpenBtn").disabled = !state.connected;
+        $("fieldGrantOpenBtn").disabled = !state.connected;
         $("roundLabel").textContent = state.round ?? "-";
         $("revisionLabel").textContent = state.revision ?? "-";
 
@@ -428,17 +427,30 @@
             <td>${turnsLabel(e.remainingTurns)}</td><td>${esc(e.description)}</td>
             <td><button type="button" class="btn btn-sm btn-outline-danger" data-del-effect="${e.id}">剥奪</button></td></tr>`).join("")
             : `<tr><td colspan="6" class="text-muted">有効な効果はありません</td></tr>`;
-        $("fieldEffectsBody").innerHTML = state.fieldEffects.length ? state.fieldEffects.map((e) => `<tr>
-            <td>${esc(e.name)}</td><td>${esc(charName(e.casterId))}</td>
-            <td>(${e.centerX}, ${e.centerY})</td><td>${e.radius}m</td>
-            <td>${turnsLabel(e.remainingTurns)}</td><td>${esc(e.description)}</td>
-            <td><button type="button" class="btn btn-sm btn-outline-danger" data-del-field="${e.id}">剥奪</button></td></tr>`).join("")
-            : `<tr><td colspan="7" class="text-muted">有効なフィールド効果はありません</td></tr>`;
+        // フィールド効果はカード表示（ホバーで説明、×で剥奪）
+        $("fieldEffectsArea").innerHTML = state.fieldEffects.length
+            ? `<div class="buff-field-grid">${state.fieldEffects.map((e, idx) => {
+                const remainCls = e.remainingKnown === false ? " buff-field-card-unknown"
+                    : e.remainingTurns === null || e.remainingTurns === undefined ? " buff-field-card-permanent"
+                    : e.remainingTurns <= 1 ? " buff-field-card-soon" : e.remainingTurns === 2 ? " buff-field-card-warn" : "";
+                return `<div class="buff-field-card${remainCls}" tabindex="0" data-field-idx="${idx}" aria-label="${esc(fieldSummary(e))}">
+                    <span class="buff-field-card-icon" aria-hidden="true">◎</span>
+                    <span class="buff-field-card-main">
+                        <span class="buff-field-card-name">${esc(e.name)}</span>
+                        <span class="buff-field-card-meta">
+                            <span class="buff-chip">術者 ${esc(charName(e.casterId))}</span>
+                            <span class="buff-chip">中心 (${esc(e.centerX)}, ${esc(e.centerY)})</span>
+                            <span class="buff-chip">半径 ${esc(e.radius)}m</span>
+                            <span class="buff-chip buff-chip-remain">${esc(effectRemainingLabel(e))}</span>
+                        </span>
+                    </span>
+                    <button type="button" class="buff-field-remove" aria-label="${esc(e.name)}を剥奪" title="剥奪"${state.connected ? "" : " disabled"}>×</button>
+                </div>`;
+            }).join("")}</div>`
+            : `<p class="text-muted mb-0">有効なフィールド効果はありません</p>`;
         renderEffectChart();
         document.querySelectorAll("[data-del-effect]").forEach((b) =>
             b.addEventListener("click", () => update("DELETE", `effects/${b.dataset.delEffect}`, undefined, "効果を剥奪しました。")));
-        document.querySelectorAll("[data-del-field]").forEach((b) =>
-            b.addEventListener("click", () => update("DELETE", `field-effects/${b.dataset.delField}`, undefined, "フィールド効果を剥奪しました。")));
     }
 
     // 保存済みrevisionを渡して取得する（一致すれば204で保持状態のまま、不一致なら全状態が返る）
@@ -463,43 +475,66 @@
         return $(permanentId).checked ? null : parseInt($(turnsId).value, 10);
     }
 
-    // キャラクタ効果付与モーダル（タイムライン右上の「付与」ボタンから開く）
-    const effectModal = $("effectGrantModal");
-    const effectGrantOpenBtn = $("effectGrantOpenBtn");
-    function openEffectModal() {
-        effectModal.classList.remove("d-none");
-        document.body.classList.add("buff-modal-open");
-        $("effectCaster").focus();
+    // 付与モーダル共通（キャラ効果/フィールド効果）: 背景・Esc・×で閉じ、フォーカスを閉じ込める
+    function setupGrantModal(modalId, openBtnId, closeAttr, focusId, messageId, onOpen) {
+        const modal = $(modalId);
+        const openBtn = $(openBtnId);
+        function open() {
+            modal.classList.remove("d-none");
+            document.body.classList.add("buff-modal-open");
+            if (onOpen) onOpen();
+            $(focusId).focus();
+        }
+        function close() {
+            if (modal.classList.contains("d-none")) return;
+            modal.classList.add("d-none");
+            document.body.classList.remove("buff-modal-open");
+            // モーダル内の通知だけ消す（成功通知は画面側でそのままフェードさせる）
+            const modalMessage = $(messageId);
+            modalMessage.className = "alert d-none";
+            modalMessage.textContent = "";
+            openBtn.focus();
+        }
+        openBtn.addEventListener("click", open);
+        modal.querySelectorAll(`[${closeAttr}]`).forEach((b) => b.addEventListener("click", close));
+        modal.addEventListener("click", (ev) => {
+            if (ev.target === modal) close(); // 背景クリックで閉じる
+        });
+        document.addEventListener("keydown", (ev) => {
+            if (modal.classList.contains("d-none")) return;
+            if (ev.key === "Escape") { close(); return; }
+            if (ev.key !== "Tab") return;
+            const focusables = [...modal.querySelectorAll(
+                "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])")]
+                .filter((el) => el.offsetParent !== null);
+            if (!focusables.length) return;
+            const first = focusables[0], last = focusables[focusables.length - 1];
+            if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+            else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+        });
+        return { open, close };
     }
-    function closeEffectModal() {
-        if (effectModal.classList.contains("d-none")) return;
-        effectModal.classList.add("d-none");
-        document.body.classList.remove("buff-modal-open");
-        // モーダル内の通知だけ消す（成功通知は画面側でそのままフェードさせる）
-        const modalMessage = $("effectModalMessage");
-        modalMessage.className = "alert d-none";
-        modalMessage.textContent = "";
-        effectGrantOpenBtn.focus();
+    const effectModalCtl = setupGrantModal(
+        "effectGrantModal", "effectGrantOpenBtn", "data-effect-modal-close", "effectCaster", "effectModalMessage");
+    // フィールド効果モーダル: 範囲プレビュー（円の大きさ＝半径）と永続スイッチをGUIらしく連動させる
+    function updateFieldPreview() {
+        const radius = parseInt($("fieldRadius").value, 10);
+        const r = Number.isFinite(radius) && radius > 0 ? radius : 0;
+        const size = Math.max(18, Math.min(96, 18 + r * 6)); // 見た目用の縮尺（実寸比ではない）
+        const circle = $("fieldPreviewCircle");
+        circle.style.width = `${size}px`;
+        circle.style.height = `${size}px`;
+        $("fieldPreviewLabel").textContent =
+            `中心 (${$("fieldCenterX").value || 0}, ${$("fieldCenterY").value || 0}) / 半径 ${r}m`;
+        $("fieldTurns").disabled = $("fieldPermanent").checked;
     }
-    effectGrantOpenBtn.addEventListener("click", openEffectModal);
-    effectModal.querySelectorAll("[data-effect-modal-close]").forEach((b) =>
-        b.addEventListener("click", closeEffectModal));
-    effectModal.addEventListener("click", (ev) => {
-        if (ev.target === effectModal) closeEffectModal(); // 背景クリックで閉じる
-    });
-    document.addEventListener("keydown", (ev) => {
-        if (effectModal.classList.contains("d-none")) return;
-        if (ev.key === "Escape") { closeEffectModal(); return; }
-        if (ev.key !== "Tab") return;
-        // フォーカスをモーダル内に留める
-        const focusables = [...effectModal.querySelectorAll(
-            "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])")]
-            .filter((el) => el.offsetParent !== null);
-        if (!focusables.length) return;
-        const first = focusables[0], last = focusables[focusables.length - 1];
-        if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
-        else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
-    });
+    for (const id of ["fieldCenterX", "fieldCenterY", "fieldRadius", "fieldPermanent"]) {
+        $(id).addEventListener("input", updateFieldPreview);
+        $(id).addEventListener("change", updateFieldPreview);
+    }
+    const fieldModalCtl = setupGrantModal(
+        "fieldGrantModal", "fieldGrantOpenBtn", "data-field-modal-close", "fieldCaster", "fieldModalMessage",
+        updateFieldPreview);
 
     $("effectForm").addEventListener("submit", async (ev) => {
         ev.preventDefault();
@@ -513,12 +548,12 @@
             remainingTurns: turns("effectTurns", "effectPermanent")
         };
         // 成功したらモーダルを閉じる。失敗・競合・切断時は開いたまま通知を見せる
-        if (await update("PUT", "effects", body, "効果を付与しました。")) closeEffectModal();
+        if (await update("PUT", "effects", body, "効果を付与しました。")) effectModalCtl.close();
     });
 
-    $("fieldForm").addEventListener("submit", (ev) => {
+    $("fieldForm").addEventListener("submit", async (ev) => {
         ev.preventDefault();
-        update("POST", "field-effects", {
+        const ok = await update("POST", "field-effects", {
             casterId: casterId("fieldCaster"),
             name: $("fieldName").value.trim(),
             centerX: parseInt($("fieldCenterX").value, 10),
@@ -527,6 +562,7 @@
             description: $("fieldDescription").value.trim() || null,
             remainingTurns: turns("fieldTurns", "fieldPermanent")
         }, "フィールド効果を付与しました。");
+        if (ok) fieldModalCtl.close();
     });
 
     $("roundBtn").addEventListener("click", () =>

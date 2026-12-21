@@ -105,3 +105,84 @@ body.buff-modal-open { overflow: hidden; }
     #effectModalMessage { transition: none; }
     #effectModalMessage.buff-message-fading { transform: none; }
 }
+
+/* 付与ボタン（タイムライン右上）: カード型GUIと揃えたピル型グラデーション */
+.buff-grant-actions { display: inline-flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+.buff-grant-btn { display: inline-flex; align-items: center; gap: .45rem; padding: .42rem .95rem;
+    border: 0; border-radius: 999px; color: #fff; font-weight: 700; font-size: .9rem; cursor: pointer;
+    box-shadow: 0 .25rem .7rem rgba(0,0,0,.18); transition: transform .08s ease, box-shadow .15s ease, filter .15s ease; }
+.buff-grant-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.07); box-shadow: 0 .45rem 1rem rgba(0,0,0,.22); }
+.buff-grant-btn:active:not(:disabled) { transform: translateY(0) scale(.98); }
+.buff-grant-btn:focus-visible { outline: 3px solid var(--bs-primary); outline-offset: 2px; }
+.buff-grant-btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.buff-grant-btn-char { background: linear-gradient(135deg, #20c997, var(--bs-success)); }
+.buff-grant-btn-field { background: linear-gradient(135deg, #0dcaf0, #0d6efd); }
+.buff-grant-btn-icon { display: inline-flex; align-items: center; justify-content: center;
+    width: 1.35rem; height: 1.35rem; border-radius: 50%; background: rgba(255,255,255,.25); font-size: .85rem; flex: none; }
+.buff-grant-btn-submit { padding: .55rem 1.2rem; font-size: 1rem; }
+
+/* フィールド効果モーダル: アイコン付きヘッダー＋セクションカード＋範囲プレビュー */
+.buff-modal-field { border-top: .4rem solid #0dcaf0; border-radius: .9rem; overflow: hidden; }
+.buff-modal-header-field { background: linear-gradient(135deg, var(--bs-info-bg-subtle), var(--bs-primary-bg-subtle)); }
+.buff-modal-icon { display: inline-flex; align-items: center; justify-content: center; width: 2.2rem; height: 2.2rem;
+    border-radius: 50%; background: linear-gradient(135deg, #0dcaf0, #0d6efd); color: #fff; font-size: 1.15rem; flex: none;
+    box-shadow: 0 .3rem .8rem rgba(13,110,253,.35); }
+.buff-form-section { padding: .85rem .95rem; margin-bottom: .85rem; border: 1px solid var(--bs-border-color);
+    border-radius: .75rem; background: var(--bs-body-bg); box-shadow: 0 .2rem .6rem rgba(0,0,0,.05); }
+.buff-form-section-title { font-weight: 700; margin-bottom: .6rem; color: var(--bs-primary-text-emphasis); }
+.buff-field-range { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.buff-field-preview { position: relative; flex: none; width: 8.5rem; height: 8.5rem; border-radius: .75rem;
+    display: flex; align-items: center; justify-content: center;
+    background:
+        repeating-linear-gradient(to right, var(--bs-border-color) 0 1px, transparent 1px 1.4rem),
+        repeating-linear-gradient(to bottom, var(--bs-border-color) 0 1px, transparent 1px 1.4rem),
+        var(--bs-tertiary-bg);
+    border: 1px dashed var(--bs-secondary-color); }
+.buff-field-preview-circle { position: relative; border-radius: 50%; width: 48px; height: 48px;
+    background: radial-gradient(circle, rgba(13,202,240,.45), rgba(13,110,253,.25));
+    border: 2px solid #0d6efd; transition: width .15s ease, height .15s ease; }
+.buff-field-preview-center { position: absolute; left: 50%; top: 50%; width: .5rem; height: .5rem;
+    transform: translate(-50%,-50%); border-radius: 50%; background: #0d6efd; box-shadow: 0 0 0 2px #fff; }
+.buff-field-preview-label { position: absolute; left: .4rem; right: .4rem; bottom: .35rem; text-align: center;
+    font-size: .72rem; color: var(--bs-secondary-color); background: rgba(255,255,255,.75); border-radius: 999px; padding: .05rem .4rem; }
+.buff-field-range-inputs { flex: 1 1 10rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: .6rem; }
+.buff-permanent-switch { padding-bottom: .55rem; font-weight: 600; }
+#fieldModalMessage { transition: opacity .6s ease, transform .6s ease; }
+#fieldModalMessage.buff-message-fading { opacity: 0; transform: translateY(-4px); pointer-events: none; }
+
+/* フィールド効果カード（ホバーで説明、×で剥奪） */
+.buff-field-header { display: flex; align-items: center; gap: .5rem; }
+.buff-field-header-icon { display: inline-flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem;
+    border-radius: 50%; background: linear-gradient(135deg, #0dcaf0, #0d6efd); color: #fff; flex: none; }
+.buff-field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: .75rem; }
+.buff-field-card { position: relative; display: flex; align-items: flex-start; gap: .65rem; padding: .8rem .9rem;
+    border: 2px solid var(--bs-border-color); border-top: .35rem solid #0dcaf0; border-radius: .75rem;
+    background: var(--bs-body-bg); cursor: help; transition: transform .08s ease, box-shadow .15s ease, border-color .15s ease; }
+.buff-field-card:hover { border-color: #0d6efd; box-shadow: 0 .35rem .9rem rgba(13,110,253,.18); transform: translateY(-2px); }
+.buff-field-card:focus-visible { outline: 3px solid var(--bs-primary); outline-offset: 2px; }
+.buff-field-card-warn { border-top-color: var(--bs-warning); }
+.buff-field-card-soon { border-top-color: var(--bs-danger); background: var(--bs-danger-bg-subtle); }
+.buff-field-card-permanent { border-style: dashed; border-top-style: solid; }
+.buff-field-card-unknown { border-style: dotted; border-top-style: solid; color: var(--bs-secondary-color); }
+.buff-field-card-icon { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem;
+    border-radius: 50%; background: linear-gradient(135deg, #0dcaf0, #0d6efd); color: #fff; font-size: 1.05rem; flex: none; }
+.buff-field-card-soon .buff-field-card-icon { background: var(--bs-danger); }
+.buff-field-card-warn .buff-field-card-icon { background: var(--bs-warning); color: #000; }
+.buff-field-card-main { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
+.buff-field-card-name { font-weight: 700; font-size: 1.02rem; overflow-wrap: anywhere; }
+.buff-field-card-meta { display: flex; flex-wrap: wrap; gap: .3rem; }
+.buff-chip { padding: .08rem .55rem; border: 1px solid var(--bs-border-color); border-radius: 999px;
+    background: var(--bs-tertiary-bg); font-size: .8rem; white-space: nowrap; }
+.buff-chip-remain { background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis); font-weight: 700; border-color: transparent; }
+.buff-field-card-soon .buff-chip-remain { background: var(--bs-danger); color: #fff; }
+.buff-field-card-warn .buff-chip-remain { background: var(--bs-warning); color: #000; }
+.buff-field-remove { margin-left: auto; flex: none; border: 0; width: 1.7rem; height: 1.7rem; border-radius: 50%;
+    background: var(--bs-secondary-bg); color: var(--bs-secondary-color); font-size: 1rem; line-height: 1; cursor: pointer;
+    transition: background .12s ease, color .12s ease, transform .08s ease; }
+.buff-field-remove:hover:not(:disabled) { background: var(--bs-danger); color: #fff; transform: scale(1.1); }
+.buff-field-remove:disabled { opacity: .45; cursor: not-allowed; }
+.buff-field-remove:focus-visible { outline: 2px solid var(--bs-danger); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+    .buff-grant-btn, .buff-field-card, .buff-field-preview-circle, #fieldModalMessage { transition: none; }
+    .buff-grant-btn:hover:not(:disabled), .buff-field-card:hover { transform: none; }
+}

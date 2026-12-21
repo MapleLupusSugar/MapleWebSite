@@ -17,7 +17,11 @@
     <div id="message" class="alert d-none" role="alert"></div>
 
     <section class="card buff-card">
-        <div class="card-header buff-timeline-header"><span>キャラクタ効果タイムライン（残りターン）</span><button id="effectGrantOpenBtn" type="button" class="btn btn-sm btn-success ms-auto" aria-haspopup="dialog" aria-controls="effectGrantModal" disabled>付与</button></div>
+        <div class="card-header buff-timeline-header"><span>キャラクタ効果タイムライン（残りターン）</span>
+            <span class="buff-grant-actions ms-auto">
+                <button id="effectGrantOpenBtn" type="button" class="buff-grant-btn buff-grant-btn-char" aria-haspopup="dialog" aria-controls="effectGrantModal" disabled><span class="buff-grant-btn-icon" aria-hidden="true">✦</span>キャラ効果付与</button>
+                <button id="fieldGrantOpenBtn" type="button" class="buff-grant-btn buff-grant-btn-field" aria-haspopup="dialog" aria-controls="fieldGrantModal" disabled><span class="buff-grant-btn-icon" aria-hidden="true">◎</span>フィールド効果付与</button>
+            </span></div>
         <div class="card-body">
             <div id="effectChart"><p class="text-muted mb-0">戦闘状態を取得できていません。</p></div>
             <p class="text-muted small mb-0 mt-2">
@@ -49,56 +53,6 @@
         <div class="card-body" id="groupsArea"><p class="text-muted mb-0">戦闘状態を取得できていません。</p></div>
     </section>
 
-    <div class="row g-3">
-        <div class="col-lg-6">
-            <section class="card buff-card h-100">
-                <div class="card-header buff-collapse-header"><span>フィールド効果を付与</span><button type="button" class="btn btn-sm btn-outline-secondary ms-auto buff-collapse-btn" data-collapse-target="fieldFormBody" aria-expanded="false" aria-controls="fieldFormBody">開く</button></div>
-                <div class="card-body d-none" id="fieldFormBody">
-                    <form id="fieldForm">
-                        <div class="mb-2">
-                            <label class="form-label" for="fieldCaster">術者</label>
-                            <select id="fieldCaster" class="form-select"></select>
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label" for="fieldName">効果名</label>
-                            <input id="fieldName" type="text" maxlength="100" class="form-control" required />
-                        </div>
-                        <div class="row g-2 mb-2">
-                            <div class="col">
-                                <label class="form-label" for="fieldCenterX">中心X (m)</label>
-                                <input id="fieldCenterX" type="number" step="1" class="form-control" value="0" required />
-                            </div>
-                            <div class="col">
-                                <label class="form-label" for="fieldCenterY">中心Y (m)</label>
-                                <input id="fieldCenterY" type="number" step="1" class="form-control" value="0" required />
-                            </div>
-                            <div class="col">
-                                <label class="form-label" for="fieldRadius">半径 (m)</label>
-                                <input id="fieldRadius" type="number" min="1" step="1" class="form-control" value="5" required />
-                            </div>
-                        </div>
-                        <div class="row g-2 mb-2">
-                            <div class="col">
-                                <label class="form-label" for="fieldTurns">継続ターン数</label>
-                                <input id="fieldTurns" type="number" min="1" max="999" class="form-control" value="3" />
-                            </div>
-                            <div class="col-auto form-check align-self-end mb-2">
-                                <input id="fieldPermanent" type="checkbox" class="form-check-input" />
-                                <label class="form-check-label" for="fieldPermanent">永続</label>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label" for="fieldDescription">説明（任意）</label>
-                            <textarea id="fieldDescription" maxlength="1000" class="form-control" rows="2"></textarea>
-                        </div>
-                        <button type="submit" class="btn btn-success">付与</button>
-                    </form>
-                </div>
-            </section>
-        </div>
-    </div>
-
-
     <section class="card buff-card">
         <div class="card-header">有効なキャラクタ効果</div>
         <div class="table-responsive">
@@ -110,13 +64,8 @@
     </section>
 
     <section class="card buff-card">
-        <div class="card-header">有効なフィールド効果</div>
-        <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
-                <thead><tr><th>効果名</th><th>術者</th><th>中心</th><th>半径</th><th>残り</th><th>説明</th><th></th></tr></thead>
-                <tbody id="fieldEffectsBody"><tr><td colspan="7" class="text-muted">未取得</td></tr></tbody>
-            </table>
-        </div>
+        <div class="card-header buff-field-header"><span class="buff-field-header-icon" aria-hidden="true">◎</span><span>有効なフィールド効果</span><span class="text-muted small">（カードに触れると説明、×で剥奪）</span></div>
+        <div class="card-body" id="fieldEffectsArea"><p class="text-muted mb-0">未取得</p></div>
     </section>
 
     <p class="text-muted small">
@@ -161,6 +110,76 @@
                     <div class="d-flex gap-2 justify-content-end">
                         <button type="button" class="btn btn-outline-secondary" data-effect-modal-close>キャンセル</button>
                         <button type="submit" class="btn btn-success">付与 / 上書き</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="fieldGrantModal" class="buff-modal-backdrop d-none">
+        <div class="buff-modal buff-modal-field" role="dialog" aria-modal="true" aria-labelledby="fieldGrantModalTitle">
+            <div class="buff-modal-header buff-modal-header-field">
+                <span class="buff-modal-icon" aria-hidden="true">◎</span>
+                <h2 id="fieldGrantModalTitle" class="h5 mb-0">フィールド効果を付与</h2>
+                <button type="button" class="btn-close" data-field-modal-close aria-label="閉じる"></button>
+            </div>
+            <div class="buff-modal-body">
+                <div id="fieldModalMessage" class="alert d-none" role="alert"></div>
+                <form id="fieldForm">
+                    <div class="buff-form-section">
+                        <div class="buff-form-section-title"><span aria-hidden="true">✦</span> 効果</div>
+                        <div class="mb-2">
+                            <label class="form-label" for="fieldCaster">術者</label>
+                            <select id="fieldCaster" class="form-select"></select>
+                        </div>
+                        <div class="mb-0">
+                            <label class="form-label" for="fieldName">効果名</label>
+                            <input id="fieldName" type="text" maxlength="100" class="form-control" required placeholder="例: 炎の結界" />
+                        </div>
+                    </div>
+                    <div class="buff-form-section">
+                        <div class="buff-form-section-title"><span aria-hidden="true">◎</span> 範囲</div>
+                        <div class="buff-field-range">
+                            <div class="buff-field-preview" aria-hidden="true">
+                                <div class="buff-field-preview-circle" id="fieldPreviewCircle"><span class="buff-field-preview-center"></span></div>
+                                <span class="buff-field-preview-label" id="fieldPreviewLabel">半径 5m</span>
+                            </div>
+                            <div class="buff-field-range-inputs">
+                                <div>
+                                    <label class="form-label" for="fieldCenterX">中心X (m)</label>
+                                    <input id="fieldCenterX" type="number" step="1" class="form-control" value="0" required />
+                                </div>
+                                <div>
+                                    <label class="form-label" for="fieldCenterY">中心Y (m)</label>
+                                    <input id="fieldCenterY" type="number" step="1" class="form-control" value="0" required />
+                                </div>
+                                <div>
+                                    <label class="form-label" for="fieldRadius">半径 (m)</label>
+                                    <input id="fieldRadius" type="number" min="1" step="1" class="form-control" value="5" required />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="buff-form-section">
+                        <div class="buff-form-section-title"><span aria-hidden="true">◷</span> 継続</div>
+                        <div class="row g-2 align-items-end">
+                            <div class="col">
+                                <label class="form-label" for="fieldTurns">継続ターン数</label>
+                                <input id="fieldTurns" type="number" min="1" max="999" class="form-control" value="3" />
+                            </div>
+                            <div class="col-auto form-check form-switch buff-permanent-switch">
+                                <input id="fieldPermanent" type="checkbox" class="form-check-input" />
+                                <label class="form-check-label" for="fieldPermanent">永続 ∞</label>
+                            </div>
+                        </div>
+                        <div class="mt-2">
+                            <label class="form-label" for="fieldDescription">説明（任意）</label>
+                            <textarea id="fieldDescription" maxlength="1000" class="form-control" rows="2" placeholder="ホバー時のツールチップに表示される"></textarea>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2 justify-content-end">
+                        <button type="button" class="btn btn-outline-secondary" data-field-modal-close>キャンセル</button>
+                        <button type="submit" class="buff-grant-btn buff-grant-btn-field buff-grant-btn-submit"><span class="buff-grant-btn-icon" aria-hidden="true">◎</span>フィールド効果を付与</button>
                     </div>
                 </form>
             </div>

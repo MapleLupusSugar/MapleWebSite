@@ -128,8 +128,9 @@
         return data;
     }
 
-    // 更新系API共通: 保存済みrevisionを付けて送る。正常時レスポンスは本文なし（設計書）で
-    // 更新1回につきREVISIONが1加算されるため、成功したら保存値を+1する（本文にあればそちらを優先）
+    // 更新系API共通: 保存済みrevisionを付けて送る。revisionはフロントで加算せず、
+    // サーバーから受け取った値だけを保存する（本文にあれば保存し、無ければ直後の
+    // refreshで保存値を渡して取得し直し、新しいrevisionへ同期する）
     async function update(method, path, body, doneText, onSuccess) {
         if (!canUpdate()) {
             showMessage("通信切断中は更新できません。接続が回復するまで待ってください。", "warning");
@@ -144,7 +145,7 @@
             } else {
                 result = await api(method, path, { ...(body || {}), revision: sentRevision });
             }
-            if (!saveRevisionFrom(result)) saveRevision(sentRevision + 1);
+            saveRevisionFrom(result); // 本文にrevisionが無ければ保存値は据え置き、refreshで同期する
             showMessage(doneText, "success");
             if (onSuccess) onSuccess();
             await refresh();

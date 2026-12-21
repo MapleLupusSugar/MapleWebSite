@@ -1,7 +1,8 @@
 // TRPGバフ管理ツール（ブラウザ側）
 // BackEnd更新系API（TRPG_API_DESIGN v0.1）へ WebApp の中継 /Trpg/Api/* 経由でアクセスする。
-// 戦闘状態取得GETは未定義のため、GET /Trpg/Api/battles/{id} が成功したら自動同期、
-// 失敗中は手動モード（ID手入力）で更新系だけ操作できる。戦闘IDは設定値の表示のみ、revisionは保存値のみ使う。
+// 戦闘状態は GET /Trpg/Api/battles/{id} のポーリングで同期する。
+// 取得できない間は切断表示のまま更新できず、接続が回復すれば自動で再開する。
+// 戦闘IDは設定値の表示のみ、revisionは保存値のみ使う。
 (function () {
     "use strict";
 
@@ -14,8 +15,7 @@
         groups: [],     // {id, name, status}
         effects: [],
         fieldEffects: [],
-        round: null,
-        localEffects: [] // 手動モードで付与した分（未同期。GET成功で破棄）
+        round: null
     };
     const STATUS_LABEL = { 0: "未行動", 1: "行動中", 2: "行動済" };
     const STATUS_CLASS = { 0: "bg-secondary", 1: "bg-success", 2: "bg-dark" };
@@ -89,7 +89,6 @@
     }
 
     function battleId() { return BATTLE_ID; }
-    function manualMode() { return $("manualMode").checked; }
     // revisionは手入力させず保存値だけを使う。初回GET同期前は未取得のため0を送る（従来の初期値と同じ）
     function currentRevision() { return state.revision ?? 0; }
     // revisionの保存: 次回更新・ポーリングで使う
@@ -107,7 +106,7 @@
         const battle = pick(root, "battle", "Battle") || root;
         return saveRevision(pick(battle, "revision", "Revision"));
     }
-    function canUpdate() { return state.connected || manualMode(); }
+    function canUpdate() { return state.connected; }
 
     async function api(method, path, body) {
         const res = await fetch(`/Trpg/Api/${path}`, {
@@ -134,7 +133,7 @@
     // 更新1回につきREVISIONが1加算されるため、成功したら保存値を+1する（本文にあればそちらを優先）
     async function update(method, path, body, doneText, onSuccess) {
         if (!canUpdate()) {
-            showMessage("通信切断中は更新できません。手動モードにするか、接続を回復してください。", "warning");
+            showMessage("通信切断中は更新できません。接続が回復するまで待ってください。", "warning");
             return;
         }
         clearMessage();
@@ -201,13 +200,13 @@
     // キャラクタ効果タイムライン: 対象ごとに残りターン分のバーを引く
     function renderEffectChart() {
         const el = $("effectChart");
-        const effects = state.effects.length ? state.effects : state.localEffects;
+        const effects = state.effects;
         const targetIds = [...new Set([
             ...state.characters.map((c) => c.id),
             ...effects.map((e) => e.targetId)
         ])];
         if (!targetIds.length) {
-            el.innerHTML = `<p class="text-muted mb-0">戦闘状態を取得できていません。手動モードで付与した効果は、ここに未同期として表示されます。</p>`;
+            el.innerHTML = `<p class="text-muted mb-0">戦闘状態を取得できていません。接続が回復すると自動で表示されます。</p>`;
             return;
         }
         const finite = effects.map((e) => e.remainingTurns).filter((t) => typeof t === "number");
@@ -233,9 +232,7 @@
             return `<div class="buff-chart-row"><div class="buff-chart-name">${esc(charName(targetId))}</div>
                 <div class="buff-chart-lane" style="--buff-horizon:${horizon}">${bars}</div></div>`;
         }).join("");
-        const unsynced = !state.effects.length && state.localEffects.length
-            ? `<p class="text-warning small mb-2">未同期（手動モードで付与した分のみ表示。残りは付与時の値）</p>` : "";
-        el.innerHTML = `<div class="buff-chart">${unsynced}
+        el.innerHTML = `<div class="buff-chart">
             <div class="buff-chart-row buff-chart-axis"><div>対象＼残り</div>
             <div class="buff-chart-lane">${ticks}</div></div>${rows}</div>`;
     }
@@ -250,17 +247,7 @@
         // グループ（カード型GUI: 状態色・メンバーチップ・進捗ピップ、押して手番切替）
         const ga = $("groupsArea");
         if (!state.groups.length) {
-            ga.innerHTML = `<div class="buff-group-manual">
-                <p class="text-muted mb-2">戦闘状態を取得できていません。手動モードではグループIDを直接指定してください。</p>
-                <span class="input-group" style="max-width:360px">
-                    <input id="manualGroupId" type="number" min="1" class="form-control" placeholder="グループID">
-                    <button id="manualGroupBtn" type="button" class="btn btn-primary">▶ 手番開始 / ■ 終了</button>
-                </span></div>`;
-            const btn = $("manualGroupBtn");
-            if (btn) btn.addEventListener("click", () => {
-                const id = parseInt($("manualGroupId").value, 10);
-                if (id > 0) update("PATCH", `groups/${id}`, {}, "手番を更新しました。");
-            });
+            ga.innerHTML = `<p class="text-muted mb-0">戦闘状態を取得できていません。接続が回復すると自動で表示されます。</p>`;
         } else {
             const done = state.groups.filter((g) => g.status === 2).length;
             const pips = state.groups.map((g) =>
@@ -298,36 +285,24 @@
                 b.addEventListener("click", () => update("PATCH", `groups/${b.dataset.group}`, {}, "手番を更新しました。")));
         }
 
-        // 術者・対象の選択肢（キャラクタが取れたときだけ表示）
-        const hasChars = state.characters.length > 0;
+        // 術者・対象の選択肢（取得済みキャラクタから選ぶ）
         for (const selId of ["effectCaster", "fieldCaster"]) {
             const sel = $(selId);
-            sel.classList.toggle("d-none", !hasChars);
-            if (hasChars) {
-                const prev = sel.value;
-                sel.innerHTML = state.characters.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
-                if (prev) sel.value = prev;
-            }
+            const prev = sel.value;
+            sel.innerHTML = state.characters.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+            if (prev) sel.value = prev;
         }
-        $("effectCasterId").classList.toggle("d-none", hasChars);
-        $("fieldCasterId").classList.toggle("d-none", hasChars);
-        $("effectCasterId").required = !hasChars;
-        $("fieldCasterId").required = !hasChars;
         const targets = $("effectTargets");
-        targets.classList.toggle("d-none", !hasChars);
-        $("effectTargetIds").classList.toggle("d-none", hasChars);
-        if (hasChars) {
-            const checked = new Set([...targets.querySelectorAll("input:checked")].map((i) => i.value));
-            targets.innerHTML = state.characters.map((c) =>
-                `<label class="form-check"><input type="checkbox" class="form-check-input" value="${c.id}" ${checked.has(String(c.id)) ? "checked" : ""}> ${esc(c.name)}</label>`).join("");
-        }
+        const checked = new Set([...targets.querySelectorAll("input:checked")].map((i) => i.value));
+        targets.innerHTML = state.characters.map((c) =>
+            `<label class="form-check"><input type="checkbox" class="form-check-input" value="${c.id}" ${checked.has(String(c.id)) ? "checked" : ""}> ${esc(c.name)}</label>`).join("");
 
         // 効果一覧
         $("effectsBody").innerHTML = state.effects.length ? state.effects.map((e) => `<tr>
             <td>${esc(charName(e.targetId))}</td><td>${esc(e.name)}</td><td>${esc(charName(e.casterId))}</td>
             <td>${turnsLabel(e.remainingTurns)}</td><td>${esc(e.description)}</td>
             <td><button type="button" class="btn btn-sm btn-outline-danger" data-del-effect="${e.id}">剥奪</button></td></tr>`).join("")
-            : `<tr><td colspan="6" class="text-muted">有効な効果はありません（未取得の場合は手動モードでID指定剥奪は未対応）</td></tr>`;
+            : `<tr><td colspan="6" class="text-muted">有効な効果はありません</td></tr>`;
         $("fieldEffectsBody").innerHTML = state.fieldEffects.length ? state.fieldEffects.map((e) => `<tr>
             <td>${esc(e.name)}</td><td>${esc(charName(e.casterId))}</td>
             <td>(${e.centerX}, ${e.centerY})</td><td>${e.radius}m</td>
@@ -348,7 +323,6 @@
             const data = await api("GET", `battles/${battleId()}${query}`);
             if (!(data && data.unchanged)) {
                 normalize(data);
-                state.localEffects = []; // 同期できたので手動分の仮表示は破棄
             }
             state.connected = true;
         } catch {
@@ -357,10 +331,8 @@
         render();
     }
 
-    function casterId(selId, inputId) {
-        return state.characters.length
-            ? parseInt($(selId).value, 10)
-            : parseInt($(inputId).value, 10);
+    function casterId(selId) {
+        return parseInt($(selId).value, 10);
     }
     function turns(turnsId, permanentId) {
         return $(permanentId).checked ? null : parseInt($(turnsId).value, 10);
@@ -368,36 +340,22 @@
 
     $("effectForm").addEventListener("submit", (ev) => {
         ev.preventDefault();
-        let targetIds;
-        if (state.characters.length) {
-            targetIds = [...$("effectTargets").querySelectorAll("input:checked")].map((i) => parseInt(i.value, 10));
-        } else {
-            targetIds = $("effectTargetIds").value.split(",").map((s) => parseInt(s.trim(), 10)).filter((n) => n > 0);
-        }
+        const targetIds = [...$("effectTargets").querySelectorAll("input:checked")].map((i) => parseInt(i.value, 10));
         if (!targetIds.length) { showMessage("対象を1人以上選んでください。", "warning"); return; }
         const body = {
-            casterId: casterId("effectCaster", "effectCasterId"),
+            casterId: casterId("effectCaster"),
             targetIds,
             name: $("effectName").value.trim(),
             description: $("effectDescription").value.trim() || null,
             remainingTurns: turns("effectTurns", "effectPermanent")
         };
-        update("PUT", "effects", body, "効果を付与しました。", () => {
-            if (!state.connected) { // 未同期の間だけタイムラインへ仮表示（同名・同対象は上書き）
-                for (const targetId of targetIds) {
-                    state.localEffects = state.localEffects.filter(
-                        (e) => !(e.targetId === targetId && e.name === body.name));
-                    state.localEffects.push({ targetId, casterId: body.casterId, name: body.name,
-                        remainingTurns: body.remainingTurns, remainingKnown: true });
-                }
-            }
-        });
+        update("PUT", "effects", body, "効果を付与しました。");
     });
 
     $("fieldForm").addEventListener("submit", (ev) => {
         ev.preventDefault();
         update("POST", "field-effects", {
-            casterId: casterId("fieldCaster", "fieldCasterId"),
+            casterId: casterId("fieldCaster"),
             name: $("fieldName").value.trim(),
             centerX: parseInt($("fieldCenterX").value, 10),
             centerY: parseInt($("fieldCenterY").value, 10),
@@ -414,7 +372,6 @@
     $("redoBtn").addEventListener("click", () =>
         update("POST", `battles/${battleId()}/redo`, {}, "Redoしました。"));
     $("refreshBtn").addEventListener("click", refresh);
-    $("manualMode").addEventListener("change", render);
 
     refresh();
     // ポーリング間隔は appsettings の Trpg:PollingIntervalSeconds（秒、既定2秒）。

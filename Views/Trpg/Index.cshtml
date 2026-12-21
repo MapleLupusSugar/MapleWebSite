@@ -32,10 +32,6 @@
     <section class="card buff-card">
         <div class="card-body">
             <div class="row g-2 align-items-end">
-                <div class="col-auto form-check mb-2">
-                    <input id="manualMode" type="checkbox" class="form-check-input" />
-                    <label class="form-check-label" for="manualMode">手動モード（GET未実装の間、IDを手入力して更新系APIを叩く）</label>
-                </div>
                 <div class="col-auto">
                     <button id="refreshBtn" type="button" class="btn btn-outline-primary">再取得</button>
                 </div>
@@ -61,13 +57,11 @@
                     <form id="effectForm">
                         <div class="mb-2">
                             <label class="form-label" for="effectCaster">術者</label>
-                            <select id="effectCaster" class="form-select d-none"></select>
-                            <input id="effectCasterId" type="number" min="1" class="form-control" placeholder="術者キャラクタID" required />
+                            <select id="effectCaster" class="form-select"></select>
                         </div>
                         <div class="mb-2">
                             <label class="form-label">対象</label>
-                            <div id="effectTargets" class="buff-targets d-none"></div>
-                            <input id="effectTargetIds" type="text" class="form-control" placeholder="対象キャラクタID（カンマ区切り、例: 2,3）" />
+                            <div id="effectTargets" class="buff-targets"></div>
                         </div>
                         <div class="mb-2">
                             <label class="form-label" for="effectName">効果名</label>
@@ -99,8 +93,7 @@
                     <form id="fieldForm">
                         <div class="mb-2">
                             <label class="form-label" for="fieldCaster">術者</label>
-                            <select id="fieldCaster" class="form-select d-none"></select>
-                            <input id="fieldCasterId" type="number" min="1" class="form-control" placeholder="術者キャラクタID" required />
+                            <select id="fieldCaster" class="form-select"></select>
                         </div>
                         <div class="mb-2">
                             <label class="form-label" for="fieldName">効果名</label>
@@ -163,8 +156,7 @@
     </section>
 
     <p class="text-muted small">
-        戦闘状態取得GETはBackEnd側で未定義のため、取得できない間は「手動モード」でIDを指定して更新系API（付与・剥奪・手番・ラウンド・Undo/Redo）を操作する。
-        GETが実装されれば2秒ポーリングで自動同期する想定。
+        戦闘状態はポーリングで自動同期する。取得できない間は切断表示になり更新はできないが、接続が回復すれば自動で再開する。
     </p>
 </div>
 

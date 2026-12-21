@@ -38,7 +38,6 @@
     background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis); }
 .buff-group-active .buff-group-action { background: var(--bs-success); color: #fff; }
 .buff-group-done .buff-group-action { background: var(--bs-secondary-bg); color: var(--bs-secondary-color); }
-.buff-group-manual { border: 2px dashed var(--bs-border-color); border-radius: .75rem; padding: .85rem; }
 
 .buff-chart { overflow-x: auto; }
 .buff-chart-row { display: grid; grid-template-columns: 9rem minmax(320px, 1fr); gap: .75rem; align-items: start; padding: .4rem 0; border-bottom: 1px solid var(--bs-border-color); }

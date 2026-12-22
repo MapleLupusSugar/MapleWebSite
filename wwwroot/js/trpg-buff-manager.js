@@ -117,9 +117,9 @@
         let data = null;
         try { data = text ? JSON.parse(text) : null; } catch { /* 本文なし/非JSON */ }
         if (!res.ok) {
-            const msg = pick(data, "errorMessage", "ErrorMessage", "message") || `HTTP ${res.status}`;
-            const code = pick(data, "errorCode", "ErrorCode");
-            const err = new Error(code ? `${msg} (${code})` : msg);
+            const msg = pick(data, "errorMessage", "ErrorMessage", "message") || "エラーが発生しました。";
+            const code = pick(data, "errorCode", "ErrorCode"); // 判定用に保持するだけで表示しない
+            const err = new Error(msg);
             err.status = res.status;
             err.code = code;
             throw err;

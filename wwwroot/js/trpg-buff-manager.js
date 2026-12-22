@@ -20,7 +20,7 @@
     const STATUS_LABEL = { 0: "未行動", 1: "行動中", 2: "行動済" };
     const STATUS_CLASS = { 0: "bg-secondary", 1: "bg-success", 2: "bg-dark" };
 
-    const BATTLE_ID = parseInt(app.dataset.battleId, 10) || 1; // 設定 Trpg:BattleId（表示のみ、編集不可）
+    const BATTLE_ID = parseInt(app.dataset.battleId, 10) || 1; // ルート /Trpg/Battle/{id} の戦闘ID（表示のみ、編集不可）
 
     function pick(obj, ...names) {
         for (const n of names) {

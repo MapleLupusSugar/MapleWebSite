@@ -23,28 +23,38 @@ public class TrpgController : Controller
         _logger = logger;
     }
 
-    /// <summary>バフ管理画面。</summary>
+    /// <summary>
+    /// 戦闘一覧（ロビー）画面。/Trpg（ナビの Buff）と /Trpg/Lobby。
+    /// 戦闘一覧APIがまだ無いため、カードは「サンプル戦闘 / ID：1」固定で、
+    /// 戦闘ID 1 のバフ管理画面へリンクする。
+    /// TODO: 戦闘一覧APIができたら、ここで一覧を取得してViewへ渡すか、
+    ///       画面側JSから /Trpg/Api/battles 等を叩く形に接続し、実データのカードに差し替える。
+    /// </summary>
     public IActionResult Index()
     {
-        ViewData["BattleId"] = _configuration.GetValue<int?>("Trpg:BattleId") ?? 1;
+        return View("Lobby");
+    }
+
+    /// <summary>戦闘一覧（ロビー）画面。/Trpg/Lobby（Indexと同じ画面）。</summary>
+    public IActionResult Lobby()
+    {
+        return View("Lobby");
+    }
+
+    /// <summary>
+    /// バフ管理画面。/Trpg/Battle/{id}
+    /// 戦闘IDはルートから受け取る。省略時は設定 Trpg:BattleId（既定1）。
+    /// </summary>
+    [Route("Trpg/Battle/{id:int?}")]
+    public IActionResult Battle(int? id)
+    {
+        ViewData["BattleId"] = id ?? _configuration.GetValue<int?>("Trpg:BattleId") ?? 1;
         // ポーリング間隔（秒）。appsettings の Trpg:PollingIntervalSeconds で変更できる。
         var pollingSeconds = _configuration.GetValue<double?>("Trpg:PollingIntervalSeconds") ?? 2;
         ViewData["PollingIntervalSeconds"] =
             (pollingSeconds > 0 ? pollingSeconds : 2)
                 .ToString(System.Globalization.CultureInfo.InvariantCulture);
-        return View();
-    }
-
-    /// <summary>
-    /// 戦闘一覧（ロビー）画面。/Trpg/Lobby
-    /// 現状は画面のみで、BackEndとは未接続（戦闘一覧APIが無いためサンプル表示）。
-    /// ナビゲーション等からのリンクは無く、直接URLでのみ開く。
-    /// TODO: 戦闘一覧APIができたら、ここで一覧を取得してViewへ渡すか、
-    ///       画面側JSから /Trpg/Api/battles 等を叩く形に接続する。
-    /// </summary>
-    public IActionResult Lobby()
-    {
-        return View();
+        return View("Index");
     }
 
     /// <summary>

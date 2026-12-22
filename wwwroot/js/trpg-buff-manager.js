@@ -62,7 +62,8 @@
         cancelMessageTimers(); // 表示中・フェード中でも新しい通知でタイマーを仕切り直す
         const els = messageElements();
         for (const el of els) {
-            el.className = `alert alert-${kind || "info"}`;
+            // 画面側の通知だけ画面最上部のポップアップ（buff-toast）。モーダル内は従来通り
+            el.className = `alert alert-${kind || "info"}${el.id === "message" ? " buff-toast" : ""}`;
             el.textContent = text;
         }
         messageTimer = setTimeout(() => {
@@ -71,7 +72,7 @@
             messageFadeTimer = setTimeout(() => {
                 messageFadeTimer = null;
                 for (const el of els) {
-                    el.className = "alert d-none";
+                    el.className = `alert d-none${el.id === "message" ? " buff-toast" : ""}`;
                     el.textContent = "";
                 }
             }, MESSAGE_FADE_MS);
@@ -82,7 +83,7 @@
         for (const id of ["message", "effectModalMessage", "fieldModalMessage"]) {
             const el = $(id);
             if (!el) continue;
-            el.className = "alert d-none";
+            el.className = `alert d-none${id === "message" ? " buff-toast" : ""}`;
             el.textContent = "";
         }
     }

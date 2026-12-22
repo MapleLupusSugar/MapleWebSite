@@ -128,6 +128,23 @@
     transition: opacity .6s ease, transform .6s ease;
 }
 .buff-app .alert.buff-message-fading { opacity: 0; transform: translateY(-4px); pointer-events: none; }
+/* 画面側の通知はページ内ではなく画面最上部にポップアップ表示する（レイアウトをずらさない）。
+   モーダル（z-index:1050）より下に置き、モーダル表示中はモーダル内の通知で伝える。
+   pointer-events:none で下の操作を邪魔しない。 */
+.buff-app .alert.buff-toast {
+    position: fixed; top: .75rem; left: 50%; z-index: 1040;
+    transform: translateX(-50%);
+    width: max-content; max-width: min(32rem, calc(100vw - 1.5rem));
+    margin: 0; padding: .55rem 1rem; font-size: .9rem; text-align: center;
+    border-radius: var(--buff-radius-l); box-shadow: var(--buff-shadow-m);
+    pointer-events: none;
+    animation: buff-toast-in .25s ease;
+}
+.buff-app .alert.buff-toast.buff-message-fading { transform: translate(-50%, -4px); }
+@keyframes buff-toast-in {
+    from { opacity: 0; transform: translate(-50%, -6px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+}
 
 /* ---------- キャラクタ効果タイムライン ---------- */
 .buff-chart { overflow-x: auto; padding-bottom: .15rem; }
@@ -415,6 +432,7 @@ body.buff-modal-open { overflow: hidden; }
         animation: none !important;
     }
     .buff-app .alert.buff-message-fading { transform: none; }
+    .buff-app .alert.buff-toast.buff-message-fading { transform: translateX(-50%); }
     .buff-btn:hover:not(:disabled), .buff-grant-btn:hover:not(:disabled),
     .buff-field-card:hover, .buff-group-card:hover:not(:disabled) { transform: none; }
 }

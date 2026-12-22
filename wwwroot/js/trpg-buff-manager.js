@@ -2,6 +2,7 @@
 // BackEnd更新系API（TRPG_API_DESIGN v0.1）へ WebApp の中継 /Trpg/Api/* 経由でアクセスする。
 // 戦闘状態は GET /Trpg/Api/battles/{id} のポーリングで同期する。
 // 取得できない間は切断表示のまま更新できず、接続が回復すれば自動で再開する。
+// 切断が1分以上続いたら戦闘一覧（/Trpg）へ遷移する。
 // 戦闘IDは設定値の表示のみ、revisionは保存値のみ使う。
 (function () {
     "use strict";
@@ -21,6 +22,31 @@
     const STATUS_CLASS = { 0: "bg-secondary", 1: "bg-success", 2: "bg-dark" };
 
     const BATTLE_ID = parseInt(app.dataset.battleId, 10) || 1; // ルート /Trpg/Battle/{id} の戦闘ID（表示のみ、編集不可）
+
+    // 切断が連続1分以上続いたら戦闘一覧へ戻る。回復すればタイマーを止め、
+    // 次に切断したときは改めて1分計る。
+    const DISCONNECT_LIMIT_MS = 60 * 1000;
+    let disconnectTimer = null;
+    function setConnected(connected) {
+        state.connected = connected;
+        if (connected) {
+            if (disconnectTimer !== null) {
+                clearTimeout(disconnectTimer);
+                disconnectTimer = null;
+            }
+        } else if (disconnectTimer === null) {
+            disconnectTimer = setTimeout(() => {
+                disconnectTimer = null;
+                if (!state.connected) window.location.href = "/Trpg";
+            }, DISCONNECT_LIMIT_MS);
+        }
+    }
+    window.addEventListener("pagehide", () => {
+        if (disconnectTimer !== null) {
+            clearTimeout(disconnectTimer);
+            disconnectTimer = null;
+        }
+    });
 
     function pick(obj, ...names) {
         for (const n of names) {
@@ -447,9 +473,9 @@
             if (!(data && data.unchanged)) {
                 normalize(data);
             }
-            state.connected = true;
+            setConnected(true);
         } catch {
-            state.connected = false;
+            setConnected(false);
         }
         render();
     }

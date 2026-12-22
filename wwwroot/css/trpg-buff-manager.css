@@ -264,6 +264,7 @@
 .buff-group-card:hover:not(:disabled) { border-color: var(--buff-char); box-shadow: var(--buff-shadow-m); transform: translateY(-2px); }
 .buff-group-card:active:not(:disabled) { transform: translateY(0) scale(.99); }
 .buff-group-card:disabled { cursor: default; }
+.buff-group-locked { opacity: .45; filter: saturate(.5); cursor: not-allowed; }
 .buff-group-active {
     border-color: var(--buff-char); border-top-color: var(--buff-char);
     background: var(--bs-success-bg-subtle);

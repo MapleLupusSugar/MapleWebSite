@@ -361,6 +361,7 @@
             const done = state.groups.filter((g) => g.status === 2).length;
             const pips = state.groups.map((g) =>
                 `<span class="buff-pip buff-pip-${g.status}" title="${esc(g.name)}: ${STATUS_LABEL[g.status] || g.status}"></span>`).join("");
+            const hasActing = state.groups.some((g) => g.status === 1);
             const cards = state.groups.map((g) => {
                 const members = state.characters.filter((c) => c.groupId === g.id);
                 const chips = members.length ? members.map((c) =>
@@ -371,11 +372,13 @@
                     1: { cls: "active", icon: "▶", action: "■ 手番終了" },
                     2: { cls: "done", icon: "✓", action: "✓ 行動済" }
                 }[g.status] || { cls: "waiting", icon: "?", action: "手番切替" };
-                const clickable = g.status === 0 || g.status === 1;
-                return `<button type="button" class="buff-group-card buff-group-${meta.cls}" data-group="${g.id}"
-                        aria-pressed="${g.status === 1}" ${clickable ? "" : "disabled"}
-                        aria-label="${esc(g.name)} ${STATUS_LABEL[g.status] || g.status}${clickable ? `。押すと${g.status === 0 ? "手番開始" : "手番終了"}` : ""}"
-                        title="${clickable ? meta.action : "行動済（ラウンド更新でリセット）"}">
+                // 他のグループが手番中の間は、手番開始できない（手番中のグループの終了だけ可能）
+                const locked = hasActing && g.status === 0;
+                const clickable = g.status === 1 || (g.status === 0 && !hasActing);
+                return `<button type="button" class="buff-group-card buff-group-${meta.cls}${locked ? " buff-group-locked" : ""}" data-group="${g.id}"
+                        aria-pressed="${g.status === 1}" ${clickable ? "" : "disabled"}${locked ? ` aria-disabled="true"` : ""}
+                        aria-label="${esc(g.name)} ${STATUS_LABEL[g.status] || g.status}${clickable ? `。押すと${g.status === 0 ? "手番開始" : "手番終了"}` : locked ? "。他のグループが手番中のため開始できません" : ""}"
+                        title="${clickable ? meta.action : locked ? "他のグループが手番中のため開始できません" : "行動済（ラウンド更新でリセット）"}">
                     <span class="buff-group-head">
                         <span class="buff-group-icon" aria-hidden="true">${meta.icon}</span>
                         <span class="buff-group-name">${esc(g.name)}</span>
@@ -391,7 +394,13 @@
                 </div>
                 <div class="buff-group-grid">${cards}</div>`;
             ga.querySelectorAll("[data-group]").forEach((b) =>
-                b.addEventListener("click", () => update("PATCH", `battles/${battleId()}/groups/${b.dataset.group}/status`, {}, "手番を更新しました。")));
+                b.addEventListener("click", () => {
+                    // 表示上の無効化に加え、送信前にも同期済み状態で判定する
+                    const group = state.groups.find((g) => String(g.id) === b.dataset.group);
+                    if (!group || group.status === 2) return;
+                    if (group.status === 0 && state.groups.some((g) => g.status === 1)) return;
+                    update("PATCH", `battles/${battleId()}/groups/${b.dataset.group}/status`, {}, "手番を更新しました。");
+                }));
         }
 
         // 術者・対象の選択肢（取得済みキャラクタから選ぶ）

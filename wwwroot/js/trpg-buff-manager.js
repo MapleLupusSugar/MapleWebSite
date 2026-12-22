@@ -284,8 +284,8 @@
                     hideEffectTooltip();
                     if (!e || e.id === undefined || e.id === null) return;
                     if (!window.confirm(`「${e.name ?? ""}」を剥奪しますか？`)) return;
-                    if (isField) update("DELETE", `field-effects/${e.id}`, undefined, "フィールド効果を剥奪しました。");
-                    else update("DELETE", `effects/${e.id}`, undefined, "効果を剥奪しました。");
+                    if (isField) update("DELETE", `battles/${battleId()}/field-effects/${e.id}`, undefined, "フィールド効果を剥奪しました。");
+                    else update("DELETE", `battles/${battleId()}/effects/${e.id}`, undefined, "効果を剥奪しました。");
                     return;
                 }
                 if (tooltipPinnedBar === el) { hideEffectTooltip(); return; }
@@ -391,7 +391,7 @@
                 </div>
                 <div class="buff-group-grid">${cards}</div>`;
             ga.querySelectorAll("[data-group]").forEach((b) =>
-                b.addEventListener("click", () => update("PATCH", `groups/${b.dataset.group}`, {}, "手番を更新しました。")));
+                b.addEventListener("click", () => update("PATCH", `battles/${battleId()}/groups/${b.dataset.group}/status`, {}, "手番を更新しました。")));
         }
 
         // 術者・対象の選択肢（取得済みキャラクタから選ぶ）
@@ -522,12 +522,12 @@
             remainingTurns: turns("effectTurns", "effectPermanent")
         };
         // 成功したらモーダルを閉じる。失敗・競合・切断時は開いたまま通知を見せる
-        if (await update("PUT", "effects", body, "効果を付与しました。")) effectModalCtl.close();
+        if (await update("PUT", `battles/${battleId()}/effects`, body, "効果を付与しました。")) effectModalCtl.close();
     });
 
     $("fieldForm").addEventListener("submit", async (ev) => {
         ev.preventDefault();
-        const ok = await update("POST", "field-effects", {
+        const ok = await update("POST", `battles/${battleId()}/field-effects`, {
             casterId: casterId("fieldCaster"),
             name: $("fieldName").value.trim(),
             centerX: parseInt($("fieldCenterX").value, 10),

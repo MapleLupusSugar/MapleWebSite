@@ -59,8 +59,8 @@ public class TrpgController : Controller
 
     /// <summary>
     /// /Trpg/Api/{path} を BackEnd の /api/trpg/{path} へそのまま中継する。
-    /// 例: PUT /Trpg/Api/effects -> PUT {Trpg:ApiBaseUrl}/api/trpg/effects
-    /// 戦闘状態取得GETはBackEnd側で未定義のため、画面は取得失敗時に手動モードへ切り替える。
+    /// 例: PUT /Trpg/Api/battles/1/effects -> PUT {Trpg:ApiBaseUrl}/api/trpg/battles/1/effects
+    /// APIルートは戦闘ID配下に統一されている（battles/{battleId}/...）。
     /// </summary>
     [AcceptVerbs("GET", "PUT", "POST", "PATCH", "DELETE")]
     [Route("Trpg/Api/{**path}")]

@@ -128,11 +128,11 @@
     transition: opacity .6s ease, transform .6s ease;
 }
 .buff-app .alert.buff-message-fading { opacity: 0; transform: translateY(-4px); pointer-events: none; }
-/* 画面側の通知はページ内ではなく画面最上部にポップアップ表示する（レイアウトをずらさない）。
-   モーダル（z-index:1050）より下に置き、モーダル表示中はモーダル内の通知で伝える。
-   pointer-events:none で下の操作を邪魔しない。 */
+/* 通知はページ内ではなく画面最上部にポップアップ表示する（レイアウトをずらさない）。
+   モーダル（z-index:1050）より上（1060）に置き、モーダル表示中も同じポップアップで伝える。
+   pointer-events:none で下の操作（モーダルの閉じるボタン含む）を邪魔しない。 */
 .buff-app .alert.buff-toast {
-    position: fixed; top: .75rem; left: 50%; z-index: 1040;
+    position: fixed; top: .75rem; left: 50%; z-index: 1060;
     transform: translateX(-50%);
     width: max-content; max-width: min(32rem, calc(100vw - 1.5rem));
     margin: 0; padding: .55rem 1rem; font-size: .9rem; text-align: center;

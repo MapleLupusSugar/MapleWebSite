@@ -48,44 +48,27 @@
         if (messageTimer !== null) { clearTimeout(messageTimer); messageTimer = null; }
         if (messageFadeTimer !== null) { clearTimeout(messageFadeTimer); messageFadeTimer = null; }
     }
-    function messageElements() {
-        // モーダル表示中は背後の通知が見えないため、モーダル内にも同じ通知を出す
-        const els = [$("message")];
-        for (const [modalId, messageId] of [["effectGrantModal", "effectModalMessage"], ["fieldGrantModal", "fieldModalMessage"]]) {
-            const modal = $(modalId);
-            const modalMessage = $(messageId);
-            if (modal && modalMessage && !modal.classList.contains("d-none")) els.push(modalMessage);
-        }
-        return els;
-    }
     function showMessage(text, kind) {
         cancelMessageTimers(); // 表示中・フェード中でも新しい通知でタイマーを仕切り直す
-        const els = messageElements();
-        for (const el of els) {
-            // 画面側の通知だけ画面最上部のポップアップ（buff-toast）。モーダル内は従来通り
-            el.className = `alert alert-${kind || "info"}${el.id === "message" ? " buff-toast" : ""}`;
-            el.textContent = text;
-        }
+        // 通知はモーダル表示中も含め、常に画面最上部のポップアップ（buff-toast）で出す
+        const el = $("message");
+        el.className = `alert alert-${kind || "info"} buff-toast`;
+        el.textContent = text;
         messageTimer = setTimeout(() => {
             messageTimer = null;
-            for (const el of els) el.classList.add("buff-message-fading");
+            el.classList.add("buff-message-fading");
             messageFadeTimer = setTimeout(() => {
                 messageFadeTimer = null;
-                for (const el of els) {
-                    el.className = `alert d-none${el.id === "message" ? " buff-toast" : ""}`;
-                    el.textContent = "";
-                }
+                el.className = "alert buff-toast d-none";
+                el.textContent = "";
             }, MESSAGE_FADE_MS);
         }, MESSAGE_SHOW_MS);
     }
     function clearMessage() {
         cancelMessageTimers();
-        for (const id of ["message", "effectModalMessage", "fieldModalMessage"]) {
-            const el = $(id);
-            if (!el) continue;
-            el.className = `alert d-none${id === "message" ? " buff-toast" : ""}`;
-            el.textContent = "";
-        }
+        const el = $("message");
+        el.className = "alert buff-toast d-none";
+        el.textContent = "";
     }
 
     function battleId() { return BATTLE_ID; }
@@ -470,7 +453,7 @@
     }
 
     // 付与モーダル共通（キャラ効果/フィールド効果）: 背景・Esc・×で閉じ、フォーカスを閉じ込める
-    function setupGrantModal(modalId, openBtnId, closeAttr, focusId, messageId, onOpen) {
+    function setupGrantModal(modalId, openBtnId, closeAttr, focusId, onOpen) {
         const modal = $(modalId);
         const openBtn = $(openBtnId);
         function open() {
@@ -483,10 +466,7 @@
             if (modal.classList.contains("d-none")) return;
             modal.classList.add("d-none");
             document.body.classList.remove("buff-modal-open");
-            // モーダル内の通知だけ消す（成功通知は画面側でそのままフェードさせる）
-            const modalMessage = $(messageId);
-            modalMessage.className = "alert d-none";
-            modalMessage.textContent = "";
+            // 通知ポップアップはモーダルを閉じてもそのままフェードさせる
             openBtn.focus();
         }
         openBtn.addEventListener("click", open);
@@ -509,7 +489,7 @@
         return { open, close };
     }
     const effectModalCtl = setupGrantModal(
-        "effectGrantModal", "effectGrantOpenBtn", "data-effect-modal-close", "effectCaster", "effectModalMessage");
+        "effectGrantModal", "effectGrantOpenBtn", "data-effect-modal-close", "effectCaster");
     // フィールド効果モーダル: 範囲プレビュー（円の大きさ＝半径）と永続スイッチをGUIらしく連動させる
     function updateFieldPreview() {
         const radius = parseInt($("fieldRadius").value, 10);
@@ -527,7 +507,7 @@
         $(id).addEventListener("change", updateFieldPreview);
     }
     const fieldModalCtl = setupGrantModal(
-        "fieldGrantModal", "fieldGrantOpenBtn", "data-field-modal-close", "fieldCaster", "fieldModalMessage",
+        "fieldGrantModal", "fieldGrantOpenBtn", "data-field-modal-close", "fieldCaster",
         updateFieldPreview);
 
     $("effectForm").addEventListener("submit", async (ev) => {

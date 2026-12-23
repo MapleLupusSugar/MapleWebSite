@@ -167,6 +167,24 @@
     function groupNameByCharName(name) {
         return groupNameOf(state.characters.find((x) => x.name === name));
     }
+    // タイムラインと付与モーダルのキャラクタ並びは、グループ名→キャラクタ名の
+    // 昇順（ja照合、数字は数値として比較するのでGroup2 < Group10）。
+    // 所属グループが引けないキャラクタは末尾。同点は元の順序を保つ（安定）。
+    // サーバー状態の配列は書き換えず、コピーをソートする。
+    function compareByGroupThenName(aGroup, aName, bGroup, bName) {
+        if ((aGroup === null) !== (bGroup === null)) return aGroup === null ? 1 : -1;
+        if (aGroup !== null) {
+            const byGroup = String(aGroup).localeCompare(String(bGroup), "ja", { numeric: true });
+            if (byGroup) return byGroup;
+        }
+        return String(aName ?? "").localeCompare(String(bName ?? ""), "ja", { numeric: true });
+    }
+    function sortedCharacters() {
+        return state.characters
+            .map((c, i) => ({ c, i }))
+            .sort((a, b) => compareByGroupThenName(groupNameOf(a.c), a.c.name, groupNameOf(b.c), b.c.name) || a.i - b.i)
+            .map((x) => x.c);
+    }
     function charChip(name, groupName) {
         const n = String(name ?? "");
         return `<span class="buff-member"><span class="buff-avatar" aria-hidden="true">${esc(abbrevName(groupName || "未所属"))}</span><span class="buff-member-name">${esc(n)}</span></span>`;
@@ -467,7 +485,12 @@
         const targetIds = [...new Set([
             ...state.characters.map((c) => c.id),
             ...effects.map((e) => e.targetId)
-        ])];
+        ])]
+            .map((id, i) => ({ id, i }))
+            .sort((a, b) => compareByGroupThenName(
+                groupNameByCharId(a.id), charName(a.id),
+                groupNameByCharId(b.id), charName(b.id)) || a.i - b.i)
+            .map((x) => x.id);
         if (!targetIds.length) {
             el.innerHTML = `<p class="text-muted mb-0">戦闘状態を取得できていません。接続が回復すると自動で表示されます。</p>`;
             return;
@@ -569,12 +592,12 @@
             const sel = $(selId);
             const prev = sel.value;
             sel.innerHTML = `<option value="">（未選択）</option>`
-                + state.characters.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+                + sortedCharacters().map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
             sel.value = prev;
         }
         const targets = $("effectTargets");
         const checked = new Set([...targets.querySelectorAll("input:checked")].map((i) => i.value));
-        targets.innerHTML = state.characters.map((c) =>
+        targets.innerHTML = sortedCharacters().map((c) =>
             `<label class="form-check"><input type="checkbox" class="form-check-input" value="${c.id}" ${checked.has(String(c.id)) ? "checked" : ""}>${charChip(c.name, groupNameOf(c))}</label>`).join("");
 
         // フィールド効果はカード表示（ホバーで説明、×で剥奪）

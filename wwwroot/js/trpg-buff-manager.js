@@ -129,6 +129,26 @@
         const c = state.characters.find((x) => x.id === id);
         return c ? c.name : `#${id}`;
     }
+    // キャラクタ名は単独で出さず、行動グループのメンバーチップと同じ
+    // 頭文字アイコン付きで表示する（全表示箇所で共通）
+    function charChip(name) {
+        const n = String(name ?? "");
+        return `<span class="buff-member"><span class="buff-avatar" aria-hidden="true">${esc([...n][0] || "?")}</span><span class="buff-member-name">${esc(n)}</span></span>`;
+    }
+    function charChipEl(name) {
+        const n = String(name ?? "");
+        const chip = document.createElement("span");
+        chip.className = "buff-member";
+        const avatar = document.createElement("span");
+        avatar.className = "buff-avatar";
+        avatar.setAttribute("aria-hidden", "true");
+        avatar.textContent = [...n][0] || "?";
+        const label = document.createElement("span");
+        label.className = "buff-member-name";
+        label.textContent = n; // ユーザー入力はtextContentで入れる
+        chip.append(avatar, label);
+        return chip;
+    }
     function turnsLabel(t) { return t === null || t === undefined ? "永続" : `${t}ターン`; }
 
     // メッセージ（失敗時の赤表示など）は5秒後にふわっと消える。
@@ -311,9 +331,20 @@
         title.textContent = `${isField ? "◎ " : "✦ "}${e.name ?? ""}`;
         const meta = document.createElement("div");
         meta.className = "buff-tooltip-meta";
-        meta.textContent = isField
-            ? `術者: ${charName(e.casterId)} / 中心 (${e.centerX}, ${e.centerY}) / 半径${e.radius}m / ${effectRemainingLabel(e)}`
-            : `対象: ${charName(e.targetId)} / 術者: ${charName(e.casterId)} / ${effectRemainingLabel(e)}`;
+        // キャラクタ名は頭文字アイコン付きチップで出す
+        const metaText = (t) => {
+            const s = document.createElement("span");
+            s.textContent = t;
+            return s;
+        };
+        if (isField) {
+            meta.append(metaText("術者:"), charChipEl(charName(e.casterId)),
+                metaText(`/ 中心 (${e.centerX}, ${e.centerY}) / 半径${e.radius}m / ${effectRemainingLabel(e)}`));
+        } else {
+            meta.append(metaText("対象:"), charChipEl(charName(e.targetId)),
+                metaText("/ 術者:"), charChipEl(charName(e.casterId)),
+                metaText(`/ ${effectRemainingLabel(e)}`));
+        }
         const desc = document.createElement("div");
         desc.className = "buff-tooltip-desc";
         desc.textContent = (e.description ?? "").trim() || "（説明なし）";
@@ -412,24 +443,24 @@
             const mine = effects.filter((e) => e.targetId === targetId).slice().sort((a, b) =>
                 (a.remainingTurns ?? Infinity) - (b.remainingTurns ?? Infinity));
             const bars = mine.length ? mine.map((e) => {
-                const label = `${esc(e.name)}（術者: ${esc(charName(e.casterId))}）`;
+                const label = `<span class="buff-bar-effect">${esc(e.name)}</span><span>（術者:</span>${charChip(charName(e.casterId))}<span>）</span>`;
                 // マウスオーバーで説明ツールチップ（委任ハンドラが data-effect-idx で引く）
                 const attrs = `tabindex="0" data-effect-idx="${effects.indexOf(e)}" aria-label="${esc(effectSummary(e))}"`;
                 // 右端の×で剥奪（確認あり）。切断中は無効化する
                 const removeBtn = `<button type="button" class="buff-bar-remove" aria-label="${esc(e.name)}を剥奪" title="剥奪"${state.connected ? "" : " disabled"}>×</button>`;
                 if (e.remainingKnown === false) {
-                    return `<div class="buff-bar buff-bar-unknown" ${attrs}><span class="buff-bar-label">${label} 残り不明</span>${removeBtn}</div>`;
+                    return `<div class="buff-bar buff-bar-unknown" ${attrs}><span class="buff-bar-label">${label}<span>残り不明</span></span>${removeBtn}</div>`;
                 }
                 if (e.remainingTurns === null || e.remainingTurns === undefined) {
-                    return `<div class="buff-bar buff-bar-permanent" ${attrs}><span class="buff-bar-label">${label} ∞ 永続</span>${removeBtn}</div>`;
+                    return `<div class="buff-bar buff-bar-permanent" ${attrs}><span class="buff-bar-label">${label}<span>∞ 永続</span></span>${removeBtn}</div>`;
                 }
                 const t = e.remainingTurns;
                 const cls = t <= 1 ? " buff-bar-soon" : t === 2 ? " buff-bar-warn" : "";
                 const width = Math.min(t, horizon) / horizon * 100;
                 const clipped = t > horizon ? " »" : "";
-                return `<div class="buff-bar${cls}" style="width:${width}%" ${attrs}><span class="buff-bar-label">${label} 残り${t}ターン${clipped}</span>${removeBtn}</div>`;
+                return `<div class="buff-bar${cls}" style="width:${width}%" ${attrs}><span class="buff-bar-label">${label}<span>残り${t}ターン${clipped}</span></span>${removeBtn}</div>`;
             }).join("") : `<div class="buff-chart-empty">効果なし</div>`;
-            return `<div class="buff-chart-row"><div class="buff-chart-name">${esc(charName(targetId))}</div>
+            return `<div class="buff-chart-row"><div class="buff-chart-name">${charChip(charName(targetId))}</div>
                 <div class="buff-chart-lane" style="--buff-horizon:${horizon}">${bars}</div></div>`;
         }).join("");
         el.innerHTML = `<div class="buff-chart">
@@ -509,7 +540,7 @@
         const targets = $("effectTargets");
         const checked = new Set([...targets.querySelectorAll("input:checked")].map((i) => i.value));
         targets.innerHTML = state.characters.map((c) =>
-            `<label class="form-check"><input type="checkbox" class="form-check-input" value="${c.id}" ${checked.has(String(c.id)) ? "checked" : ""}> ${esc(c.name)}</label>`).join("");
+            `<label class="form-check"><input type="checkbox" class="form-check-input" value="${c.id}" ${checked.has(String(c.id)) ? "checked" : ""}>${charChip(c.name)}</label>`).join("");
 
         // フィールド効果はカード表示（ホバーで説明、×で剥奪）
         $("fieldEffectsArea").innerHTML = state.fieldEffects.length
@@ -522,7 +553,7 @@
                     <span class="buff-field-card-main">
                         <span class="buff-field-card-name">${esc(e.name)}</span>
                         <span class="buff-field-card-meta">
-                            <span class="buff-chip">術者 ${esc(charName(e.casterId))}</span>
+                            <span class="buff-chip buff-chip-caster">術者 ${charChip(charName(e.casterId))}</span>
                             <span class="buff-chip">中心 (${esc(e.centerX)}, ${esc(e.centerY)})</span>
                             <span class="buff-chip">半径 ${esc(e.radius)}m</span>
                             <span class="buff-chip buff-chip-remain">${esc(effectRemainingLabel(e))}</span>
@@ -714,19 +745,28 @@
         $("fieldPermanent").checked = !!p.permanent;
         updateFieldPreview(); // 半径プレビューと永続時のターン数無効化を追従させる
     }
-    function presetSummary(kind, p) {
+    // プリセット要約。キャラクタ名は頭文字アイコン付きチップで出す
+    function appendPresetSummary(el, kind, p) {
         const parts = [];
-        if (p.name) parts.push(p.name);
-        if (p.casterName) parts.push(`術者 ${p.casterName}`);
+        const text = (t) => {
+            const s = document.createElement("span");
+            s.textContent = t;
+            return s;
+        };
+        if (p.name) parts.push(text(p.name));
+        if (p.casterName) parts.push(text("術者"), charChipEl(p.casterName));
         if (kind === "effect" && Array.isArray(p.targetNames) && p.targetNames.length) {
-            parts.push(`対象 ${p.targetNames.join("、")}`);
+            parts.push(text("対象"), ...p.targetNames.map((n) => charChipEl(n)));
         }
         if (kind === "field" && (p.centerX !== "" && p.centerX != null || p.centerY !== "" && p.centerY != null)) {
-            parts.push(`中心 (${p.centerX ?? ""}, ${p.centerY ?? ""})`);
+            parts.push(text(`中心 (${p.centerX ?? ""}, ${p.centerY ?? ""})`));
         }
-        if (kind === "field" && p.radius !== "" && p.radius != null) parts.push(`半径 ${p.radius}m`);
-        parts.push(p.permanent ? "永続" : p.turns !== "" && p.turns != null ? `${p.turns}ターン` : "継続未設定");
-        return parts.join(" / ");
+        if (kind === "field" && p.radius !== "" && p.radius != null) parts.push(text(`半径 ${p.radius}m`));
+        parts.push(text(p.permanent ? "永続" : p.turns !== "" && p.turns != null ? `${p.turns}ターン` : "継続未設定"));
+        parts.forEach((part, i) => {
+            if (i) el.appendChild(text("/"));
+            el.appendChild(part);
+        });
     }
     function renderPresets(kind) {
         const list = $(kind === "effect" ? "effectPresetList" : "fieldPresetList");
@@ -750,7 +790,7 @@
             title.textContent = p.presetName; // ユーザー入力はtextContentで入れる
             const summary = document.createElement("span");
             summary.className = "buff-preset-summary";
-            summary.textContent = presetSummary(kind, p);
+            appendPresetSummary(summary, kind, p);
             main.append(title, summary);
             main.addEventListener("click", () => {
                 if (kind === "effect") applyEffectPreset(p); else applyFieldPreset(p);

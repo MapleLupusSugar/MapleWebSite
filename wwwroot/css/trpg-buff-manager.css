@@ -154,6 +154,7 @@
 }
 .buff-chart-row:last-child { border-bottom: none; }
 .buff-chart-name { font-weight: 700; overflow-wrap: anywhere; padding-top: .12rem; }
+.buff-chart-name .buff-member { max-width: 100%; }
 .buff-chart-lane {
     position: relative; display: flex; flex-direction: column; gap: .28rem;
     background-image: repeating-linear-gradient(to right, var(--buff-border) 0 1px, transparent 1px calc(100% / var(--buff-horizon, 5)));
@@ -167,7 +168,19 @@
     font-size: .85rem; font-weight: 600; white-space: nowrap; overflow: hidden;
     box-shadow: var(--buff-shadow-s);
 }
-.buff-bar-label { overflow: hidden; text-overflow: ellipsis; }
+.buff-bar-label {
+    display: flex; align-items: center; gap: .3rem;
+    min-width: 0; overflow: hidden;
+}
+.buff-bar-effect { overflow: hidden; text-overflow: ellipsis; }
+.buff-bar-label > span { flex: none; }
+.buff-bar-label .buff-bar-effect { flex: 0 1 auto; }
+.buff-bar .buff-member {
+    background: rgba(127, 127, 127, .22); border-color: transparent; color: inherit;
+    padding: .05rem .5rem .05rem .15rem; font-size: .8rem; max-width: 9rem;
+}
+.buff-bar .buff-avatar { width: 1.15rem; height: 1.15rem; font-size: .68rem; background: rgba(0, 0, 0, .28); }
+.buff-bar .buff-member-name { overflow: hidden; text-overflow: ellipsis; }
 .buff-bar-remove {
     margin-left: auto; flex: none; border: 0; width: 1.25rem; height: 1.25rem;
     display: inline-flex; align-items: center; justify-content: center;
@@ -229,6 +242,9 @@
     padding: .08rem .55rem; border: 1px solid var(--buff-border); border-radius: 999px;
     background: var(--buff-surface-soft); font-size: .8rem; white-space: nowrap;
 }
+.buff-chip-caster { display: inline-flex; align-items: center; gap: .35rem; padding-left: .65rem; }
+.buff-chip-caster .buff-member { padding: .05rem .5rem .05rem .15rem; font-size: .8rem; }
+.buff-chip-caster .buff-avatar { width: 1.15rem; height: 1.15rem; font-size: .68rem; }
 .buff-chip-remain {
     background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis);
     font-weight: 700; border-color: transparent;
@@ -294,6 +310,7 @@
     font-size: .8rem; font-weight: 700;
 }
 .buff-group-active .buff-avatar { background: var(--buff-char-grad); }
+.buff-member-name { overflow-wrap: anywhere; }
 .buff-member-none { color: var(--buff-muted); border-style: dashed; padding-left: .6rem; }
 .buff-group-action {
     margin-top: auto; text-align: center; font-weight: 700;
@@ -311,7 +328,15 @@
     box-shadow: var(--buff-shadow-l); overflow-wrap: anywhere;
 }
 .buff-tooltip-title { font-weight: 700; font-size: .95rem; }
-.buff-tooltip-meta { opacity: .75; font-size: .8rem; }
+.buff-tooltip-meta {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .3rem;
+    opacity: .9; font-size: .8rem;
+}
+.buff-tooltip .buff-member {
+    background: rgba(255, 255, 255, .14); border-color: transparent; color: #fff;
+    padding: .05rem .5rem .05rem .15rem; font-size: .78rem;
+}
+.buff-tooltip .buff-avatar { width: 1.1rem; height: 1.1rem; font-size: .65rem; background: rgba(255, 255, 255, .28); }
 .buff-tooltip-desc { margin-top: .3rem; padding-top: .3rem; border-top: 1px solid rgba(255, 255, 255, .2); white-space: pre-wrap; }
 
 /* ---------- 付与モーダル（キャラ／フィールド共通） ---------- */
@@ -373,11 +398,13 @@ body.buff-modal-open { overflow: hidden; }
 .buff-app .form-check-input:checked { background-color: var(--buff-char); border-color: var(--buff-char); }
 .buff-targets { display: flex; flex-wrap: wrap; gap: .5rem; }
 .buff-targets .form-check {
-    margin: 0; padding: .35rem .8rem .35rem 2rem;
+    display: inline-flex; align-items: center; gap: .45rem;
+    margin: 0; padding: .3rem .7rem .3rem .55rem;
     border: 1.5px solid var(--buff-border); border-radius: 999px;
     background: var(--buff-surface-soft); cursor: pointer;
     transition: border-color .12s ease, background .12s ease;
 }
+.buff-targets .form-check-input { float: none; margin: 0; flex: none; }
 .buff-targets .form-check:has(.form-check-input:checked) {
     border-color: var(--buff-char); background: var(--bs-success-bg-subtle); font-weight: 700;
 }
@@ -404,7 +431,12 @@ body.buff-modal-open { overflow: hidden; }
 .buff-preset-card-field .buff-preset-main:hover { border-color: var(--buff-field); background: var(--bs-primary-bg-subtle); }
 .buff-preset-main:active { transform: scale(.99); }
 .buff-preset-name { font-weight: 700; overflow-wrap: anywhere; }
-.buff-preset-summary { font-size: .8rem; color: var(--buff-muted); overflow-wrap: anywhere; }
+.buff-preset-summary {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .3rem;
+    font-size: .8rem; color: var(--buff-muted); overflow-wrap: anywhere;
+}
+.buff-preset-summary .buff-member { padding: .05rem .5rem .05rem .15rem; font-size: .78rem; }
+.buff-preset-summary .buff-avatar { width: 1.1rem; height: 1.1rem; font-size: .65rem; }
 .buff-preset-remove {
     position: absolute; top: .3rem; right: .3rem;
     width: 1.7rem; height: 1.7rem; padding: 0; line-height: 1;

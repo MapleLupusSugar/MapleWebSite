@@ -149,7 +149,7 @@
 /* ---------- キャラクタ効果タイムライン ---------- */
 .buff-chart { overflow-x: auto; padding-bottom: .15rem; }
 .buff-chart-row {
-    display: grid; grid-template-columns: 9rem minmax(320px, 1fr); gap: .75rem;
+    display: grid; grid-template-columns: 12rem minmax(320px, 1fr); gap: .75rem;
     align-items: start; padding: .45rem 0; border-bottom: 1px solid var(--buff-border);
 }
 .buff-chart-row:last-child { border-bottom: none; }
@@ -177,9 +177,9 @@
 .buff-bar-label .buff-bar-effect { flex: 0 1 auto; }
 .buff-bar .buff-member {
     background: rgba(127, 127, 127, .22); border-color: transparent; color: inherit;
-    padding: .05rem .5rem .05rem .15rem; font-size: .8rem; max-width: 9rem;
+    padding: .05rem .5rem .05rem .15rem; font-size: .8rem; max-width: 12rem;
 }
-.buff-bar .buff-avatar { width: 1.15rem; height: 1.15rem; font-size: .68rem; background: rgba(0, 0, 0, .28); }
+.buff-bar .buff-avatar { min-width: 1.15rem; height: 1.15rem; padding: 0 .4rem; font-size: .68rem; background: rgba(0, 0, 0, .28); }
 .buff-bar .buff-member-name { overflow: hidden; text-overflow: ellipsis; }
 .buff-bar-remove {
     margin-left: auto; flex: none; border: 0; width: 1.25rem; height: 1.25rem;
@@ -244,7 +244,7 @@
 }
 .buff-chip-caster { display: inline-flex; align-items: center; gap: .35rem; padding-left: .65rem; }
 .buff-chip-caster .buff-member { padding: .05rem .5rem .05rem .15rem; font-size: .8rem; }
-.buff-chip-caster .buff-avatar { width: 1.15rem; height: 1.15rem; font-size: .68rem; }
+.buff-chip-caster .buff-avatar { min-width: 1.15rem; height: 1.15rem; padding: 0 .4rem; font-size: .68rem; }
 .buff-chip-remain {
     background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis);
     font-weight: 700; border-color: transparent;
@@ -299,18 +299,19 @@
 .buff-group-head .badge { border-radius: 999px; padding: .35rem .7rem; font-size: .78rem; }
 .buff-members { display: flex; flex-wrap: wrap; gap: .35rem; min-height: 1.8rem; }
 .buff-member {
-    display: inline-flex; align-items: center; gap: .35rem;
+    display: inline-flex; align-items: center; gap: .35rem; max-width: 100%;
     padding: .15rem .6rem .15rem .2rem; border: 1px solid var(--buff-border);
     border-radius: 999px; background: var(--buff-surface); font-size: .9rem;
 }
+/* 略称ピル: 名前の長さに合わせて横に伸びる（中身は abbrevName が幅12単位までに収める） */
 .buff-avatar {
     display: inline-flex; align-items: center; justify-content: center; flex: none;
-    width: 1.45rem; height: 1.45rem; border-radius: 50%;
+    min-width: 1.45rem; height: 1.45rem; padding: 0 .45rem; border-radius: 999px;
     background: linear-gradient(135deg, #868e96, #495057); color: #fff;
-    font-size: .8rem; font-weight: 700;
+    font-size: .8rem; font-weight: 700; white-space: nowrap;
 }
 .buff-group-active .buff-avatar { background: var(--buff-char-grad); }
-.buff-member-name { overflow-wrap: anywhere; }
+.buff-member-name { overflow-wrap: anywhere; min-width: 0; }
 .buff-member-none { color: var(--buff-muted); border-style: dashed; padding-left: .6rem; }
 .buff-group-action {
     margin-top: auto; text-align: center; font-weight: 700;
@@ -336,7 +337,7 @@
     background: rgba(255, 255, 255, .14); border-color: transparent; color: #fff;
     padding: .05rem .5rem .05rem .15rem; font-size: .78rem;
 }
-.buff-tooltip .buff-avatar { width: 1.1rem; height: 1.1rem; font-size: .65rem; background: rgba(255, 255, 255, .28); }
+.buff-tooltip .buff-avatar { min-width: 1.1rem; height: 1.1rem; padding: 0 .35rem; font-size: .65rem; background: rgba(255, 255, 255, .28); }
 .buff-tooltip-desc { margin-top: .3rem; padding-top: .3rem; border-top: 1px solid rgba(255, 255, 255, .2); white-space: pre-wrap; }
 
 /* ---------- 付与モーダル（キャラ／フィールド共通） ---------- */
@@ -436,7 +437,7 @@ body.buff-modal-open { overflow: hidden; }
     font-size: .8rem; color: var(--buff-muted); overflow-wrap: anywhere;
 }
 .buff-preset-summary .buff-member { padding: .05rem .5rem .05rem .15rem; font-size: .78rem; }
-.buff-preset-summary .buff-avatar { width: 1.1rem; height: 1.1rem; font-size: .65rem; }
+.buff-preset-summary .buff-avatar { min-width: 1.1rem; height: 1.1rem; padding: 0 .35rem; font-size: .65rem; }
 .buff-preset-remove {
     position: absolute; top: .3rem; right: .3rem;
     width: 1.7rem; height: 1.7rem; padding: 0; line-height: 1;
@@ -503,7 +504,7 @@ body.buff-modal-open { overflow: hidden; }
     .buff-section-header { padding: .65rem .85rem; }
     .buff-grant-actions { width: 100%; margin-left: 0; }
     .buff-grant-btn { flex: 1 1 0; justify-content: center; }
-    .buff-chart-row { grid-template-columns: 6.5rem minmax(300px, 1fr); gap: .5rem; }
+    .buff-chart-row { grid-template-columns: 8.5rem minmax(300px, 1fr); gap: .5rem; }
     .buff-actions .buff-btn { flex: 1 1 auto; }
     .buff-modal-backdrop { padding: .5rem; }
     .buff-modal-body { padding: .9rem; }

@@ -130,10 +130,34 @@
         return c ? c.name : `#${id}`;
     }
     // キャラクタ名は単独で出さず、行動グループのメンバーチップと同じ
-    // 頭文字アイコン付きで表示する（全表示箇所で共通）
+    // アイコン付きで表示する（全表示箇所で共通）。
+    // アイコンは1文字だと「キャラクタA/B」「GroupA/B」のように先頭が同じ名前を
+    // 区別できないので、略称ピルにする: 表示幅12単位（全角=2、半角=1）までは
+    // 全文字、それより長い名前は中ほどを省略して先頭7単位…末尾5単位を出す
+    // （末尾のA/Bのような区別に要る文字を残すため）。
+    function charWidth(ch) {
+        return /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60]/.test(ch) ? 2 : 1;
+    }
+    function abbrevName(name) {
+        const chars = [...String(name ?? "")];
+        if (!chars.length) return "?";
+        const width = chars.reduce((sum, ch) => sum + charWidth(ch), 0);
+        if (width <= 12) return chars.join("");
+        let head = "", headWidth = 0;
+        for (const ch of chars) {
+            if (headWidth + charWidth(ch) > 7) break;
+            head += ch; headWidth += charWidth(ch);
+        }
+        let tail = "", tailWidth = 0;
+        for (let i = chars.length - 1; i >= 0; i--) {
+            if (tailWidth + charWidth(chars[i]) > 5) break;
+            tail = chars[i] + tail; tailWidth += charWidth(chars[i]);
+        }
+        return `${head}…${tail}`;
+    }
     function charChip(name) {
         const n = String(name ?? "");
-        return `<span class="buff-member"><span class="buff-avatar" aria-hidden="true">${esc([...n][0] || "?")}</span><span class="buff-member-name">${esc(n)}</span></span>`;
+        return `<span class="buff-member"><span class="buff-avatar" aria-hidden="true">${esc(abbrevName(n))}</span><span class="buff-member-name">${esc(n)}</span></span>`;
     }
     function charChipEl(name) {
         const n = String(name ?? "");
@@ -142,7 +166,7 @@
         const avatar = document.createElement("span");
         avatar.className = "buff-avatar";
         avatar.setAttribute("aria-hidden", "true");
-        avatar.textContent = [...n][0] || "?";
+        avatar.textContent = abbrevName(n);
         const label = document.createElement("span");
         label.className = "buff-member-name";
         label.textContent = n; // ユーザー入力はtextContentで入れる
@@ -488,8 +512,7 @@
             const hasActing = state.groups.some((g) => g.status === 1);
             const cards = state.groups.map((g) => {
                 const members = state.characters.filter((c) => c.groupId === g.id);
-                const chips = members.length ? members.map((c) =>
-                    `<span class="buff-member"><span class="buff-avatar" aria-hidden="true">${esc([...String(c.name)][0] || "?")}</span>${esc(c.name)}</span>`).join("")
+                const chips = members.length ? members.map((c) => charChip(c.name)).join("")
                     : `<span class="buff-member buff-member-none">メンバー不明</span>`;
                 const meta = {
                     0: { cls: "waiting", icon: "○", action: "▶ 手番開始" },

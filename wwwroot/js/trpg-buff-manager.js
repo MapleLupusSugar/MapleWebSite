@@ -7,8 +7,8 @@
 // （または再読み込み・通常の再取得ボタン）で12時間のカウントはリセットされる。
 // 取得できない間は切断表示のまま更新できず、接続が回復すれば自動で再開する。
 // 切断が1分以上続いたら「接続できません。戦闘一覧へ戻ります。」のモーダルを出し、
-// OKを押したら戦闘一覧（/Trpg）へ遷移する。モーダル表示中に接続が回復したら
-// モーダルを閉じて遷移を取り消す。ただし非表示・12時間経過による意図的な
+// その時点でポーリングも止める（表示中の接続回復は起こらない）。OKを押したら
+// 戦闘一覧（/Trpg）へ遷移する。ただし非表示・12時間経過による意図的な
 // ポーリング停止は切断ではないため、その間は切断タイマーを止める。
 // 戦闘IDは設定値の表示のみ、revisionは保存値のみ使う。
 (function () {
@@ -30,12 +30,13 @@
 
     const BATTLE_ID = parseInt(app.dataset.battleId, 10) || 1; // ルート /Trpg/Battle/{id} の戦闘ID（表示のみ、編集不可）
 
-    // 切断が連続1分以上続いたらモーダルを出し、OKで戦闘一覧へ戻る。回復すれば
-    // タイマーを止め（モーダル表示中なら閉じて遷移を取り消し）、次に切断した
-    // ときは改めて1分計る。
+    // 切断が連続1分以上続いたらモーダルを出し、OKで戦闘一覧へ戻る。モーダルが
+    // 出る前に回復すればタイマーを止めて遷移を取り消し、次に切断したときは
+    // 改めて1分計る。モーダルが出た時点でポーリングも止める。
     const DISCONNECT_LIMIT_MS = 60 * 1000;
     let disconnectTimer = null;
     let disconnectModalPending = false; // 1分経過済みでモーダル表示待ちか
+    let disconnectModalShown = false; // モーダル表示済み（ポーリング停止済み）か
     // ポーリングの寿命: ページ表示開始（このスクリプトの実行開始）から12時間。
     // 非表示の時間も含めて数え、経過後は再表示しても再開しない。
     // 再取得ボタンを押すと、その時点から12時間を数え直す。
@@ -84,11 +85,16 @@
         state.connected = connected;
         if (connected) {
             cancelDisconnectTimer();
-            // モーダル表示中・表示待ちでも、回復したら遷移を取り消す
-            disconnectModalPending = false;
-            hideDisconnectModal();
-            maybeShowPollingExpiredModal(); // 経過モーダルが後ろで待っていたら出す
+            // モーダル表示前に回復したら遷移を取り消す。表示後はポーリングを
+            // 止めているので回復自体が起こらず、通信中だった取得が成功しても
+            // モーダルは閉じない（OKで戦闘一覧へ戻るだけ）。
+            if (!disconnectModalShown) {
+                disconnectModalPending = false;
+                hideDisconnectModal();
+                maybeShowPollingExpiredModal(); // 経過モーダルが後ろで待っていたら出す
+            }
         } else if (disconnectTimer === null && !disconnectModalPending
+                && !disconnectModalShown
                 && !document.hidden && !pollingExpired) {
             disconnectTimer = setTimeout(() => {
                 disconnectTimer = null;
@@ -667,12 +673,18 @@
     }
     // 切断モーダル。切断1分で表示待ちになり、付与・期限モーダルが開いている
     // 間は重ねず、それらが閉じた後に出す。閉じる手段はOK（戦闘一覧へ遷移）のみで、
-    // ×・背景クリック・Escでは閉じない。表示中に接続が回復したら自動で閉じる。
+    // ×・背景クリック・Escでは閉じない。表示した時点でポーリングを止めるので、
+    // 表示中の接続回復は起こらない（遅延中に回復した場合は表示自体が取り消される）。
     function maybeShowDisconnectModal() {
         if (!disconnectModalPending || grantModalOpen()) return;
         if (!$("pollingExpiredModal").classList.contains("d-none")) return; // 期限モーダル表示中は待つ
         const modal = $("disconnectModal");
         if (!modal.classList.contains("d-none")) return; // 既に表示中なら重ねない
+        disconnectModalShown = true;
+        if (pollingTimer !== null) { // 表示時点でポーリングを止める
+            clearTimeout(pollingTimer);
+            pollingTimer = null;
+        }
         modal.classList.remove("d-none");
         document.body.classList.add("buff-modal-open");
         $("disconnectOkBtn").focus();
@@ -725,11 +737,12 @@
         ? Math.max(pollingSeconds, 0.5)
         : 2) * 1000;
 
-    // 次回ポーリングを1回だけ予約する。非表示中・12時間経過後・通信中・
-    // 既に予約済みのときは何もしないので、表示状態の切り替えを繰り返しても
-    // ポーリングが多重実行されない。
+    // 次回ポーリングを1回だけ予約する。非表示中・12時間経過後・切断モーダル
+    // 表示後・通信中・既に予約済みのときは何もしないので、表示状態の切り替えを
+    // 繰り返してもポーリングが多重実行・再開されない。
     function schedulePolling() {
         if (pollingTimer !== null || pollingInFlight) return;
+        if (disconnectModalShown) return;
         if (expirePollingIfNeeded() || document.hidden) return;
         const remainingMs = POLLING_LIFETIME_MS - (Date.now() - pollingStartedAt);
         pollingTimer = setTimeout(() => {
@@ -738,12 +751,14 @@
         }, Math.min(pollingMs, remainingMs));
     }
 
-    // ポーリング1回分。通信中・非表示・12時間経過後は何もしない。
+    // ポーリング1回分。通信中・非表示・12時間経過後・切断モーダル表示後は
+    // 何もしない。
     // 完了後にだけ次回を予約する（間隔は取得完了から pollingMs）。
     // 通信中に非表示になっても、完了時の schedulePolling が非表示を見て
     // 次回を予約しない。再表示が通信中なら、その完了時に予約される。
     async function poll() {
         if (pollingInFlight) return;
+        if (disconnectModalShown) return;
         if (expirePollingIfNeeded() || document.hidden) return;
         if (pollingTimer !== null) { // 即時実行が予約済みの次回に取って代わる
             clearTimeout(pollingTimer);

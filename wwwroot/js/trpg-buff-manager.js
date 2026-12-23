@@ -12,7 +12,9 @@
 // ポーリング停止は切断ではないため、その間は切断タイマーを止める。
 // 戦闘IDは設定値の表示のみ、revisionは保存値のみ使う。
 // 効果付与プリセットはlocalStorageに保存する（キャラ効果/フィールド効果で別一覧）。
-// 術者・対象は名前で保存し、呼び出し時は同名キャラクタへ当てる（無ければ未選択）。
+// 術者・対象はグループ名＋キャラクタ名で保存し、呼び出し時はグループ名と
+// キャラクタ名が一致するキャラクタへ優先して当てる（無ければ同名へ、
+// それも無ければ未選択）。旧形式（名前のみ）のプリセットも読み込める。
 // 空欄項目も空欄のまま保存・上書きし、呼び出しはモーダルへ入れるだけで送信しない。
 (function () {
     "use strict";
@@ -166,6 +168,16 @@
     }
     function groupNameByCharName(name) {
         return groupNameOf(state.characters.find((x) => x.name === name));
+    }
+    // テキスト形式の表示（術者プルダウン・aria-label等、チップを置けない場所）。
+    // 「グループ名.キャラクタ名」、所属が引けなければ「未所属.キャラクタ名」。
+    function charLabel(character) {
+        if (!character) return "";
+        return `${groupNameOf(character) || "未所属"}.${character.name}`;
+    }
+    function charLabelById(id) {
+        const c = state.characters.find((x) => x.id === id);
+        return c ? charLabel(c) : `#${id}`;
     }
     // タイムラインと付与モーダルのキャラクタ並びは、グループ名→キャラクタ名の
     // 昇順（ja照合、数字は数値として比較するのでGroup2 < Group10）。
@@ -366,11 +378,11 @@
     }
     function effectSummary(e) {
         const desc = (e.description ?? "").trim();
-        return `${e.name ?? ""}。対象: ${charName(e.targetId)}、術者: ${charName(e.casterId)}、${effectRemainingLabel(e)}。${desc || "説明なし"}`;
+        return `${e.name ?? ""}。対象: ${charLabelById(e.targetId)}、術者: ${charLabelById(e.casterId)}、${effectRemainingLabel(e)}。${desc || "説明なし"}`;
     }
     function fieldSummary(e) {
         const desc = (e.description ?? "").trim();
-        return `${e.name ?? ""}。術者: ${charName(e.casterId)}、中心 (${e.centerX}, ${e.centerY})、半径${e.radius}m、${effectRemainingLabel(e)}。${desc || "説明なし"}`;
+        return `${e.name ?? ""}。術者: ${charLabelById(e.casterId)}、中心 (${e.centerX}, ${e.centerY})、半径${e.radius}m、${effectRemainingLabel(e)}。${desc || "説明なし"}`;
     }
     // キャラクタ効果バーとフィールド効果カードで共通の説明ツールチップ
     function showEffectTooltip(el, x, y) {
@@ -592,7 +604,8 @@
             const sel = $(selId);
             const prev = sel.value;
             sel.innerHTML = `<option value="">（未選択）</option>`
-                + sortedCharacters().map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+                + sortedCharacters().map((c) =>
+                    `<option value="${c.id}">${esc(charLabel(c))}</option>`).join("");
             sel.value = prev;
         }
         const targets = $("effectTargets");
@@ -711,10 +724,13 @@
     // ---- 効果付与プリセット（localStorage） ----
     // キャラ効果とフィールド効果で別一覧。プリセット名は必須で、同名でも
     // 上書きせずIDで区別して別個に保存する（並びは保存した順、編集は無し）。
-    // 術者・対象はキャラクタ名で保存し、呼び出し時は現在の戦闘の同名
-    // キャラクタへ当てる。同名が無ければ未選択にする。空欄項目は空欄のまま
-    // 保存し、呼び出し時に空欄で上書きする。呼び出しはモーダルへ値を入れる
-    // だけで送信しない（決定を押して初めて付与する）。
+    // 術者・対象は {groupName, name}（所属グループ名＋キャラクタ名）で保存し、
+    // 呼び出し時はグループ名とキャラクタ名が一致するキャラクタへ優先して
+    // 当てる（同名キャラクタが別グループにいても区別できる）。一致が無ければ
+    // 同名キャラクタへ、それも無ければ未選択にする。旧形式（casterName /
+    // targetNames の名前のみ）も読み込め、その場合は同名で当てる。
+    // 空欄項目は空欄のまま保存し、呼び出し時に空欄で上書きする。呼び出しは
+    // モーダルへ値を入れるだけで送信しない（決定を押して初めて付与する）。
     const PRESET_STORAGE_KEYS = {
         effect: "trpg-buff-presets:v1:effect",
         field: "trpg-buff-presets:v1:field"
@@ -747,20 +763,61 @@
         } while (presets.some((p) => p.id === id));
         return id;
     }
-    function casterName(selId) {
-        const c = state.characters.find((x) => String(x.id) === $(selId).value);
-        return c ? c.name : "";
+    // プリセット内のキャラクタ参照。groupName は所属グループ名（未所属なら
+    // null）、旧形式（名前のみ）では undefined（不明）として区別する。
+    function charRefOf(character) {
+        return character ? { groupName: groupNameOf(character), name: character.name } : null;
     }
-    function setCasterByName(selId, name) {
-        const c = name ? state.characters.find((x) => x.name === name) : null;
+    function normalizeCharRef(value, legacyName) {
+        if (value && typeof value === "object" && typeof value.name === "string" && value.name !== "") {
+            return {
+                groupName: typeof value.groupName === "string" ? value.groupName : null,
+                name: value.name
+            };
+        }
+        if (typeof legacyName === "string" && legacyName !== "") {
+            return { groupName: undefined, name: legacyName };
+        }
+        return null;
+    }
+    function presetCasterRef(p) { return normalizeCharRef(p.caster, p.casterName); }
+    function presetTargetRefs(p) {
+        if (Array.isArray(p.targets)) {
+            return p.targets.map((t) => normalizeCharRef(t)).filter(Boolean);
+        }
+        return (Array.isArray(p.targetNames) ? p.targetNames : [])
+            .map((n) => normalizeCharRef(null, n)).filter(Boolean);
+    }
+    // 参照から現在の戦闘のキャラクタを引く。グループ名が分かっていれば
+    // グループ名＋キャラクタ名の一致を優先し、無ければ同名へ当てる。
+    function findCharacterByRef(ref) {
+        if (!ref) return null;
+        const sorted = sortedCharacters();
+        if (ref.groupName !== undefined) {
+            const exact = sorted.find((c) => c.name === ref.name
+                && (groupNameOf(c) ?? null) === ref.groupName);
+            if (exact) return exact;
+        }
+        return sorted.find((c) => c.name === ref.name) ?? null;
+    }
+    function casterRef(selId) {
+        return charRefOf(state.characters.find((x) => String(x.id) === $(selId).value));
+    }
+    function setCasterByRef(selId, ref) {
+        const c = findCharacterByRef(ref);
         $(selId).value = c ? String(c.id) : "";
     }
     function collectEffectPreset(presetName) {
         const checkedIds = new Set([...$("effectTargets").querySelectorAll("input:checked")].map((i) => i.value));
+        const caster = casterRef("effectCaster");
+        const targets = sortedCharacters()
+            .filter((c) => checkedIds.has(String(c.id))).map(charRefOf);
         return {
             presetName,
-            casterName: casterName("effectCaster"),
-            targetNames: state.characters.filter((c) => checkedIds.has(String(c.id))).map((c) => c.name),
+            caster,
+            casterName: caster ? caster.name : "",
+            targets,
+            targetNames: targets.map((t) => t.name),
             name: $("effectName").value,
             description: $("effectDescription").value,
             turns: $("effectTurns").value,
@@ -768,9 +825,11 @@
         };
     }
     function collectFieldPreset(presetName) {
+        const caster = casterRef("fieldCaster");
         return {
             presetName,
-            casterName: casterName("fieldCaster"),
+            caster,
+            casterName: caster ? caster.name : "",
             centerX: $("fieldCenterX").value,
             centerY: $("fieldCenterY").value,
             radius: $("fieldRadius").value,
@@ -781,11 +840,12 @@
         };
     }
     function applyEffectPreset(p) {
-        setCasterByName("effectCaster", p.casterName || "");
-        const targetNames = new Set(Array.isArray(p.targetNames) ? p.targetNames : []);
+        setCasterByRef("effectCaster", presetCasterRef(p));
+        const targetIds = new Set(presetTargetRefs(p)
+            .map((ref) => findCharacterByRef(ref))
+            .filter(Boolean).map((c) => String(c.id)));
         $("effectTargets").querySelectorAll("input[type='checkbox']").forEach((input) => {
-            const c = state.characters.find((x) => String(x.id) === input.value);
-            input.checked = !!c && targetNames.has(c.name);
+            input.checked = targetIds.has(input.value);
         });
         $("effectName").value = p.name ?? "";
         $("effectDescription").value = p.description ?? "";
@@ -793,7 +853,7 @@
         $("effectPermanent").checked = !!p.permanent;
     }
     function applyFieldPreset(p) {
-        setCasterByName("fieldCaster", p.casterName || "");
+        setCasterByRef("fieldCaster", presetCasterRef(p));
         $("fieldCenterX").value = p.centerX ?? "";
         $("fieldCenterY").value = p.centerY ?? "";
         $("fieldRadius").value = p.radius ?? "";
@@ -803,7 +863,12 @@
         $("fieldPermanent").checked = !!p.permanent;
         updateFieldPreview(); // 半径プレビューと永続時のターン数無効化を追従させる
     }
-    // プリセット要約。キャラクタ名は所属グループ名ピル付きチップで出す（戦闘にいない名前は「未所属」）
+    // プリセット要約。キャラクタ名は所属グループ名ピル付きチップで出す。
+    // ピルは保存されたグループ名（旧形式は現在の戦闘から引く。引けなければ「未所属」）。
+    function presetRefChip(ref) {
+        return charChipEl(ref.name,
+            ref.groupName !== undefined ? ref.groupName : groupNameByCharName(ref.name));
+    }
     function appendPresetSummary(el, kind, p) {
         const parts = [];
         const text = (t) => {
@@ -812,9 +877,11 @@
             return s;
         };
         if (p.name) parts.push(text(p.name));
-        if (p.casterName) parts.push(text("術者"), charChipEl(p.casterName, groupNameByCharName(p.casterName)));
-        if (kind === "effect" && Array.isArray(p.targetNames) && p.targetNames.length) {
-            parts.push(text("対象"), ...p.targetNames.map((n) => charChipEl(n, groupNameByCharName(n))));
+        const casterRefSaved = presetCasterRef(p);
+        if (casterRefSaved) parts.push(text("術者"), presetRefChip(casterRefSaved));
+        const targetRefs = kind === "effect" ? presetTargetRefs(p) : [];
+        if (targetRefs.length) {
+            parts.push(text("対象"), ...targetRefs.map(presetRefChip));
         }
         if (kind === "field" && (p.centerX !== "" && p.centerX != null || p.centerY !== "" && p.centerY != null)) {
             parts.push(text(`中心 (${p.centerX ?? ""}, ${p.centerY ?? ""})`));

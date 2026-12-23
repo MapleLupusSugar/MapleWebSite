@@ -177,6 +177,21 @@
             </div>
         </div>
     </div>
+
+    <div id="pollingExpiredModal" class="buff-modal-backdrop d-none">
+        <div class="buff-modal buff-modal-field" role="alertdialog" aria-modal="true" aria-labelledby="pollingExpiredModalTitle" aria-describedby="pollingExpiredModalText">
+            <div class="buff-modal-header buff-modal-header-field">
+                <span class="buff-modal-icon buff-modal-icon-field" aria-hidden="true">⟳</span>
+                <h2 id="pollingExpiredModalTitle">再取得してください</h2>
+            </div>
+            <div class="buff-modal-body">
+                <p id="pollingExpiredModalText" class="mb-3">12時間が経過したため、自動更新を停止しました。再取得すると自動更新を再開します。</p>
+                <div class="buff-modal-footer">
+                    <button id="pollingExpiredRefetchBtn" type="button" class="buff-btn buff-btn-primary">⟳ 再取得</button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 @section Scripts {

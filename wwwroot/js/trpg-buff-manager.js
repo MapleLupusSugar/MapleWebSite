@@ -2,8 +2,9 @@
 // BackEnd更新系API（TRPG_API_DESIGN v0.1）へ WebApp の中継 /Trpg/Api/* 経由でアクセスする。
 // 戦闘状態は GET /Trpg/Api/battles/{id} のポーリングで同期する。
 // タブが非表示の間はポーリングを止め、再表示で再開する。ページ表示開始から
-// 12時間が経過したらポーリングを完全に止め、再表示しても再開しない
-// （再読み込みで12時間のカウントはリセットされる）。
+// 12時間が経過したらポーリングを完全に止め、再表示しても再開しない。
+// 経過した時点で「再取得してください」のモーダルを出し、その再取得ボタン
+// （または再読み込み・通常の再取得ボタン）で12時間のカウントはリセットされる。
 // 取得できない間は切断表示のまま更新できず、接続が回復すれば自動で再開する。
 // 切断が1分以上続いたら戦闘一覧（/Trpg）へ遷移する。ただし非表示・12時間経過に
 // よる意図的なポーリング停止は切断ではないため、その間は遷移タイマーを止める。
@@ -33,9 +34,11 @@
     let disconnectTimer = null;
     // ポーリングの寿命: ページ表示開始（このスクリプトの実行開始）から12時間。
     // 非表示の時間も含めて数え、経過後は再表示しても再開しない。
+    // 再取得ボタンを押すと、その時点から12時間を数え直す。
     const POLLING_LIFETIME_MS = 12 * 60 * 60 * 1000;
-    const pollingStartedAt = Date.now();
+    let pollingStartedAt = Date.now();
     let pollingTimer = null;    // 次回ポーリングの予約（常に最大1つ）
+    let pollingExpiryTimer = null; // 12時間ちょうどで止めるためのタイマー
     let pollingInFlight = false; // ポーリング起因の取得が通信中か
     let pollingExpired = false; // 12時間経過で完全停止したか
     function cancelDisconnectTimer() {
@@ -54,8 +57,24 @@
                 pollingTimer = null;
             }
             cancelDisconnectTimer(); // 意図的な停止で戦闘一覧へ遷移させない
+            maybeShowPollingExpiredModal();
         }
         return pollingExpired;
+    }
+    // 表示中でも12時間ちょうどで止める（非表示で遅延した場合は再表示時に判定）。
+    function armPollingExpiryTimer() {
+        if (pollingExpiryTimer !== null) clearTimeout(pollingExpiryTimer);
+        pollingExpiryTimer = setTimeout(() => {
+            pollingExpiryTimer = null;
+            expirePollingIfNeeded();
+        }, POLLING_LIFETIME_MS);
+    }
+    // 12時間のカウントを今から数え直す。再取得ボタン専用で、ポーリングや
+    // 更新後の内部refreshでは呼ばない。取得の成否によらず押した時点でリセットする。
+    function resetPollingLifetime() {
+        pollingStartedAt = Date.now();
+        pollingExpired = false;
+        armPollingExpiryTimer();
     }
     function setConnected(connected) {
         state.connected = connected;
@@ -530,6 +549,8 @@
             document.body.classList.remove("buff-modal-open");
             // 通知ポップアップはモーダルを閉じてもそのままフェードさせる
             openBtn.focus();
+            // 付与モーダル表示中に12時間を過ぎていたら、閉じた後に期限モーダルを出す
+            maybeShowPollingExpiredModal();
         }
         openBtn.addEventListener("click", open);
         modal.querySelectorAll(`[${closeAttr}]`).forEach((b) => b.addEventListener("click", close));
@@ -607,7 +628,51 @@
         update("POST", `battles/${battleId()}/undo`, {}, "Undoしました。"));
     $("redoBtn").addEventListener("click", () =>
         update("POST", `battles/${battleId()}/redo`, {}, "Redoしました。"));
-    $("refreshBtn").addEventListener("click", refresh);
+    // 12時間経過モーダル。経過した時点で出す（非表示中でもDOM上は表示状態に
+    // しておき、戻ってきたときに見える）。付与モーダルが開いている間は重ねず、
+    // それが閉じた後に maybeShowPollingExpiredModal が出す。閉じる手段は
+    // 再取得ボタンのみ（×・背景クリック・Escでは閉じない）。
+    function grantModalOpen() {
+        return !$("effectGrantModal").classList.contains("d-none")
+            || !$("fieldGrantModal").classList.contains("d-none");
+    }
+    function maybeShowPollingExpiredModal() {
+        if (!pollingExpired || grantModalOpen()) return;
+        const modal = $("pollingExpiredModal");
+        if (!modal.classList.contains("d-none")) return; // 既に表示中なら重ねない
+        modal.classList.remove("d-none");
+        document.body.classList.add("buff-modal-open");
+        $("pollingExpiredRefetchBtn").focus();
+    }
+    function hidePollingExpiredModal() {
+        const modal = $("pollingExpiredModal");
+        if (modal.classList.contains("d-none")) return;
+        modal.classList.add("d-none");
+        if (!grantModalOpen()) document.body.classList.remove("buff-modal-open");
+        if (document.activeElement === $("pollingExpiredRefetchBtn")) $("refreshBtn").focus();
+    }
+    // 再取得ボタン: 12時間のカウントをリセットして全取得する。経過後で
+    // ポーリングが止まっていた場合も、完了後に予約して再開する（非表示中は
+    // schedulePolling が弾き、再表示時に再開する）。予約は常に最大1つなので、
+    // 通信中・連打でもポーリングのチェーンは増えない。
+    async function manualRefresh() {
+        resetPollingLifetime();
+        hidePollingExpiredModal();
+        try {
+            await refresh(true); // 従来どおり保存revisionを渡さず全取得
+        } finally {
+            schedulePolling();
+        }
+    }
+    $("refreshBtn").addEventListener("click", () => { void manualRefresh(); });
+    $("pollingExpiredRefetchBtn").addEventListener("click", () => { void manualRefresh(); });
+    // 期限モーダル表示中はTabでフォーカスを外へ逃がさない（ボタンは1つだけ）
+    $("pollingExpiredModal").addEventListener("keydown", (ev) => {
+        if (ev.key === "Tab") {
+            ev.preventDefault();
+            $("pollingExpiredRefetchBtn").focus();
+        }
+    });
 
     // ポーリング間隔は appsettings の Trpg:PollingIntervalSeconds（秒、既定2秒）。
     const pollingSeconds = Number(app.dataset.pollingIntervalSeconds);
@@ -660,7 +725,6 @@
         }
     });
 
-    // 表示中でも12時間ちょうどで止める（非表示で遅延した場合は再表示時に判定）。
-    setTimeout(expirePollingIfNeeded, POLLING_LIFETIME_MS);
+    armPollingExpiryTimer();
     void poll(); // 初回取得。非表示で開かれた場合は再表示まで取得しない
 })();

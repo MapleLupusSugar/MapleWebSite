@@ -60,23 +60,15 @@
     </p>
 
     <div id="effectGrantModal" class="buff-modal-backdrop d-none">
-        <div class="buff-modal buff-modal-char" role="dialog" aria-modal="true" aria-labelledby="effectGrantModalTitle">
+        <div class="buff-modal buff-modal-grant buff-modal-char" role="dialog" aria-modal="true" aria-labelledby="effectGrantModalTitle">
             <div class="buff-modal-header buff-modal-header-char">
                 <span class="buff-modal-icon buff-modal-icon-char" aria-hidden="true">✦</span>
                 <h2 id="effectGrantModalTitle">キャラクタ効果を付与</h2>
                 <button type="button" class="btn-close" data-effect-modal-close aria-label="閉じる"></button>
             </div>
             <div class="buff-modal-body">
-                <div class="buff-form-section buff-preset-section">
-                    <div class="buff-form-section-title buff-form-section-title-char"><span aria-hidden="true">▤</span> プリセット</div>
-                    <div id="effectPresetList" class="buff-preset-list"></div>
-                    <div class="buff-preset-save">
-                        <input id="effectPresetName" type="text" maxlength="100" class="form-control" placeholder="プリセット名" aria-label="プリセット名" />
-                        <button id="effectPresetSaveBtn" type="button" class="buff-btn buff-preset-save-btn buff-preset-save-btn-char">保存</button>
-                        <button id="effectPresetClearBtn" type="button" class="buff-btn buff-btn-ghost buff-preset-clear-btn">全削除</button>
-                    </div>
-                </div>
-                <form id="effectForm">
+                <div class="buff-grant-layout">
+                    <form id="effectForm" class="buff-grant-form">
                     <div class="buff-form-section">
                         <div class="buff-form-section-title buff-form-section-title-char"><span aria-hidden="true">✦</span> 術者と対象</div>
                     <div class="mb-2">
@@ -114,28 +106,30 @@
                         <button type="submit" class="buff-grant-btn buff-grant-btn-char buff-grant-btn-submit"><span class="buff-grant-btn-icon" aria-hidden="true">✦</span>付与 / 上書き</button>
                     </div>
                 </form>
+                    <aside class="buff-form-section buff-preset-section buff-preset-panel" aria-label="プリセット">
+                    <div class="buff-form-section-title buff-form-section-title-char"><span aria-hidden="true">▤</span> プリセット</div>
+                    <div id="effectPresetList" class="buff-preset-list"></div>
+                    <div class="buff-preset-save">
+                        <input id="effectPresetName" type="text" maxlength="100" class="form-control" placeholder="プリセット名" aria-label="プリセット名" />
+                        <button id="effectPresetSaveBtn" type="button" class="buff-btn buff-preset-save-btn buff-preset-save-btn-char">保存</button>
+                        <button id="effectPresetClearBtn" type="button" class="buff-btn buff-btn-ghost buff-preset-clear-btn">全削除</button>
+                    </div>
+                </aside>
+                </div>
             </div>
         </div>
     </div>
 
     <div id="fieldGrantModal" class="buff-modal-backdrop d-none">
-        <div class="buff-modal buff-modal-field" role="dialog" aria-modal="true" aria-labelledby="fieldGrantModalTitle">
+        <div class="buff-modal buff-modal-grant buff-modal-field" role="dialog" aria-modal="true" aria-labelledby="fieldGrantModalTitle">
             <div class="buff-modal-header buff-modal-header-field">
                 <span class="buff-modal-icon buff-modal-icon-field" aria-hidden="true">◎</span>
                 <h2 id="fieldGrantModalTitle">フィールド効果を付与</h2>
                 <button type="button" class="btn-close" data-field-modal-close aria-label="閉じる"></button>
             </div>
             <div class="buff-modal-body">
-                <div class="buff-form-section buff-preset-section">
-                    <div class="buff-form-section-title buff-form-section-title-field"><span aria-hidden="true">▤</span> プリセット</div>
-                    <div id="fieldPresetList" class="buff-preset-list"></div>
-                    <div class="buff-preset-save">
-                        <input id="fieldPresetName" type="text" maxlength="100" class="form-control" placeholder="プリセット名" aria-label="プリセット名" />
-                        <button id="fieldPresetSaveBtn" type="button" class="buff-btn buff-preset-save-btn buff-preset-save-btn-field">保存</button>
-                        <button id="fieldPresetClearBtn" type="button" class="buff-btn buff-btn-ghost buff-preset-clear-btn">全削除</button>
-                    </div>
-                </div>
-                <form id="fieldForm">
+                <div class="buff-grant-layout">
+                    <form id="fieldForm" class="buff-grant-form">
                     <div class="buff-form-section">
                         <div class="buff-form-section-title buff-form-section-title-field"><span aria-hidden="true">✦</span> 効果</div>
                         <div class="mb-2">
@@ -192,6 +186,16 @@
                         <button type="submit" class="buff-grant-btn buff-grant-btn-field buff-grant-btn-submit"><span class="buff-grant-btn-icon" aria-hidden="true">◎</span>フィールド効果を付与</button>
                     </div>
                 </form>
+                    <aside class="buff-form-section buff-preset-section buff-preset-panel" aria-label="プリセット">
+                    <div class="buff-form-section-title buff-form-section-title-field"><span aria-hidden="true">▤</span> プリセット</div>
+                    <div id="fieldPresetList" class="buff-preset-list"></div>
+                    <div class="buff-preset-save">
+                        <input id="fieldPresetName" type="text" maxlength="100" class="form-control" placeholder="プリセット名" aria-label="プリセット名" />
+                        <button id="fieldPresetSaveBtn" type="button" class="buff-btn buff-preset-save-btn buff-preset-save-btn-field">保存</button>
+                        <button id="fieldPresetClearBtn" type="button" class="buff-btn buff-btn-ghost buff-preset-clear-btn">全削除</button>
+                    </div>
+                </aside>
+                </div>
             </div>
         </div>
     </div>

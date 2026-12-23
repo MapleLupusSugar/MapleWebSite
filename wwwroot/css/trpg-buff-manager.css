@@ -330,6 +330,14 @@ body.buff-modal-open { overflow: hidden; }
 }
 .buff-modal-char { border-top: .4rem solid var(--buff-char); }
 .buff-modal-field { border-top: .4rem solid #0dcaf0; }
+/* 付与モーダルはフォーム左・プリセット右の2カラム。幅はプリセット数によらず固定 */
+.buff-modal-grant { max-width: 52rem; }
+.buff-grant-layout { display: flex; align-items: stretch; gap: .85rem; }
+.buff-grant-form { flex: 1 1 auto; min-width: 0; }
+.buff-preset-panel {
+    flex: 0 0 16rem; width: 16rem; min-height: 0;
+    display: flex; flex-direction: column; margin-bottom: 0;
+}
 .buff-modal-header {
     display: flex; align-items: center; gap: .6rem;
     padding: .9rem 1.1rem; border-bottom: 1px solid var(--buff-border);
@@ -376,8 +384,13 @@ body.buff-modal-open { overflow: hidden; }
 .buff-permanent-switch { padding-bottom: .55rem; font-weight: 600; }
 .buff-modal-footer { display: flex; gap: .55rem; justify-content: flex-end; flex-wrap: wrap; }
 
-/* 付与プリセット（モーダル内、localStorage保存） */
-.buff-preset-list { display: flex; flex-direction: column; gap: .45rem; margin-bottom: .65rem; }
+/* 付与プリセット（モーダル右側、localStorage保存）。一覧は内部スクロールで、
+   個数が増えてもモーダルの大きさは変わらない */
+.buff-preset-list {
+    display: flex; flex-direction: column; gap: .45rem;
+    flex: 1 1 auto; min-height: 0; overflow-y: auto;
+    margin-bottom: .65rem; padding-right: .2rem;
+}
 .buff-preset-empty { margin: 0; color: var(--buff-muted); font-size: .85rem; }
 .buff-preset-card { position: relative; }
 .buff-preset-main {
@@ -399,8 +412,9 @@ body.buff-modal-open { overflow: hidden; }
     color: var(--buff-muted); font-size: 1.05rem; cursor: pointer;
 }
 .buff-preset-remove:hover { background: var(--buff-soon); color: #fff; }
-.buff-preset-save { display: flex; gap: .5rem; flex-wrap: wrap; }
-.buff-preset-save .form-control { flex: 1 1 10rem; }
+.buff-preset-save { display: flex; gap: .5rem; flex-wrap: wrap; flex: none; }
+.buff-preset-save .form-control { flex: 1 1 100%; }
+.buff-preset-save .buff-btn { flex: 1 1 0; justify-content: center; }
 .buff-preset-save-btn { color: #fff; box-shadow: var(--buff-shadow-s); }
 .buff-preset-save-btn-char { background: var(--buff-char-grad); }
 .buff-preset-save-btn-field { background: var(--buff-field-grad); }
@@ -442,6 +456,14 @@ body.buff-modal-open { overflow: hidden; }
 .buff-footnote { color: var(--buff-muted); font-size: .8rem; margin: 0; }
 
 /* ---------- 狭い画面 ---------- */
+/* 付与モーダル: 右パネルがフォームを圧迫する幅では、プリセットをフォームの下へ回す。
+   一覧の高さは固定＋内部スクロールで、個数でモーダルが伸びない */
+@media (max-width: 760px) {
+    .buff-modal-grant { max-width: 34rem; }
+    .buff-grant-layout { flex-direction: column; }
+    .buff-preset-panel { flex: none; width: auto; }
+    .buff-preset-list { flex: none; height: 10rem; }
+}
 @media (max-width: 640px) {
     .buff-header h1 { font-size: 1.35rem; }
     .buff-status { margin-left: 0; }

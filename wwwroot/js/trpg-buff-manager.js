@@ -6,8 +6,10 @@
 // 経過した時点で「再取得してください」のモーダルを出し、その再取得ボタン
 // （または再読み込み・通常の再取得ボタン）で12時間のカウントはリセットされる。
 // 取得できない間は切断表示のまま更新できず、接続が回復すれば自動で再開する。
-// 切断が1分以上続いたら戦闘一覧（/Trpg）へ遷移する。ただし非表示・12時間経過に
-// よる意図的なポーリング停止は切断ではないため、その間は遷移タイマーを止める。
+// 切断が1分以上続いたら「接続できません。戦闘一覧へ戻ります。」のモーダルを出し、
+// OKを押したら戦闘一覧（/Trpg）へ遷移する。モーダル表示中に接続が回復したら
+// モーダルを閉じて遷移を取り消す。ただし非表示・12時間経過による意図的な
+// ポーリング停止は切断ではないため、その間は切断タイマーを止める。
 // 戦闘IDは設定値の表示のみ、revisionは保存値のみ使う。
 (function () {
     "use strict";
@@ -28,10 +30,12 @@
 
     const BATTLE_ID = parseInt(app.dataset.battleId, 10) || 1; // ルート /Trpg/Battle/{id} の戦闘ID（表示のみ、編集不可）
 
-    // 切断が連続1分以上続いたら戦闘一覧へ戻る。回復すればタイマーを止め、
-    // 次に切断したときは改めて1分計る。
+    // 切断が連続1分以上続いたらモーダルを出し、OKで戦闘一覧へ戻る。回復すれば
+    // タイマーを止め（モーダル表示中なら閉じて遷移を取り消し）、次に切断した
+    // ときは改めて1分計る。
     const DISCONNECT_LIMIT_MS = 60 * 1000;
     let disconnectTimer = null;
+    let disconnectModalPending = false; // 1分経過済みでモーダル表示待ちか
     // ポーリングの寿命: ページ表示開始（このスクリプトの実行開始）から12時間。
     // 非表示の時間も含めて数え、経過後は再表示しても再開しない。
     // 再取得ボタンを押すと、その時点から12時間を数え直す。
@@ -80,10 +84,18 @@
         state.connected = connected;
         if (connected) {
             cancelDisconnectTimer();
-        } else if (disconnectTimer === null && !document.hidden && !pollingExpired) {
+            // モーダル表示中・表示待ちでも、回復したら遷移を取り消す
+            disconnectModalPending = false;
+            hideDisconnectModal();
+            maybeShowPollingExpiredModal(); // 経過モーダルが後ろで待っていたら出す
+        } else if (disconnectTimer === null && !disconnectModalPending
+                && !document.hidden && !pollingExpired) {
             disconnectTimer = setTimeout(() => {
                 disconnectTimer = null;
-                if (!state.connected) window.location.href = "/Trpg";
+                if (!state.connected) {
+                    disconnectModalPending = true;
+                    maybeShowDisconnectModal(); // 即遷移せず、OKで遷移する
+                }
             }, DISCONNECT_LIMIT_MS);
         }
     }
@@ -549,7 +561,8 @@
             document.body.classList.remove("buff-modal-open");
             // 通知ポップアップはモーダルを閉じてもそのままフェードさせる
             openBtn.focus();
-            // 付与モーダル表示中に12時間を過ぎていたら、閉じた後に期限モーダルを出す
+            // 付与モーダル表示中に期限・切断モーダルが待っていたら、閉じた後に出す
+            maybeShowDisconnectModal();
             maybeShowPollingExpiredModal();
         }
         openBtn.addEventListener("click", open);
@@ -638,6 +651,7 @@
     }
     function maybeShowPollingExpiredModal() {
         if (!pollingExpired || grantModalOpen()) return;
+        if (!$("disconnectModal").classList.contains("d-none")) return; // 切断モーダルが先
         const modal = $("pollingExpiredModal");
         if (!modal.classList.contains("d-none")) return; // 既に表示中なら重ねない
         modal.classList.remove("d-none");
@@ -651,6 +665,27 @@
         if (!grantModalOpen()) document.body.classList.remove("buff-modal-open");
         if (document.activeElement === $("pollingExpiredRefetchBtn")) $("refreshBtn").focus();
     }
+    // 切断モーダル。切断1分で表示待ちになり、付与・期限モーダルが開いている
+    // 間は重ねず、それらが閉じた後に出す。閉じる手段はOK（戦闘一覧へ遷移）のみで、
+    // ×・背景クリック・Escでは閉じない。表示中に接続が回復したら自動で閉じる。
+    function maybeShowDisconnectModal() {
+        if (!disconnectModalPending || grantModalOpen()) return;
+        if (!$("pollingExpiredModal").classList.contains("d-none")) return; // 期限モーダル表示中は待つ
+        const modal = $("disconnectModal");
+        if (!modal.classList.contains("d-none")) return; // 既に表示中なら重ねない
+        modal.classList.remove("d-none");
+        document.body.classList.add("buff-modal-open");
+        $("disconnectOkBtn").focus();
+    }
+    function hideDisconnectModal() {
+        const modal = $("disconnectModal");
+        if (modal.classList.contains("d-none")) return;
+        modal.classList.add("d-none");
+        if (!grantModalOpen()
+                && $("pollingExpiredModal").classList.contains("d-none")) {
+            document.body.classList.remove("buff-modal-open");
+        }
+    }
     // 再取得ボタン: 12時間のカウントをリセットして全取得する。経過後で
     // ポーリングが止まっていた場合も、完了後に予約して再開する（非表示中は
     // schedulePolling が弾き、再表示時に再開する）。予約は常に最大1つなので、
@@ -662,15 +697,25 @@
             await refresh(true); // 従来どおり保存revisionを渡さず全取得
         } finally {
             schedulePolling();
+            maybeShowDisconnectModal(); // 失敗して切断モーダルが待っていたら出す
         }
     }
     $("refreshBtn").addEventListener("click", () => { void manualRefresh(); });
     $("pollingExpiredRefetchBtn").addEventListener("click", () => { void manualRefresh(); });
-    // 期限モーダル表示中はTabでフォーカスを外へ逃がさない（ボタンは1つだけ）
+    $("disconnectOkBtn").addEventListener("click", () => {
+        window.location.href = "/Trpg";
+    });
+    // 期限・切断モーダル表示中はTabでフォーカスを外へ逃がさない（ボタンは1つだけ）
     $("pollingExpiredModal").addEventListener("keydown", (ev) => {
         if (ev.key === "Tab") {
             ev.preventDefault();
             $("pollingExpiredRefetchBtn").focus();
+        }
+    });
+    $("disconnectModal").addEventListener("keydown", (ev) => {
+        if (ev.key === "Tab") {
+            ev.preventDefault();
+            $("disconnectOkBtn").focus();
         }
     });
 

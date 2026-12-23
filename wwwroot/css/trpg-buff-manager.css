@@ -376,6 +376,36 @@ body.buff-modal-open { overflow: hidden; }
 .buff-permanent-switch { padding-bottom: .55rem; font-weight: 600; }
 .buff-modal-footer { display: flex; gap: .55rem; justify-content: flex-end; flex-wrap: wrap; }
 
+/* 付与プリセット（モーダル内、localStorage保存） */
+.buff-preset-list { display: flex; flex-direction: column; gap: .45rem; margin-bottom: .65rem; }
+.buff-preset-empty { margin: 0; color: var(--buff-muted); font-size: .85rem; }
+.buff-preset-card { position: relative; }
+.buff-preset-main {
+    display: flex; flex-direction: column; align-items: flex-start; gap: .1rem;
+    width: 100%; padding: .5rem 2.2rem .5rem .8rem; text-align: left;
+    border: 1.5px solid var(--buff-border); border-radius: var(--buff-radius-m);
+    background: var(--buff-surface-soft); color: var(--buff-ink); cursor: pointer;
+    transition: border-color .12s ease, background .12s ease, transform .12s ease;
+}
+.buff-preset-card-effect .buff-preset-main:hover { border-color: var(--buff-char); background: var(--bs-success-bg-subtle); }
+.buff-preset-card-field .buff-preset-main:hover { border-color: var(--buff-field); background: var(--bs-primary-bg-subtle); }
+.buff-preset-main:active { transform: scale(.99); }
+.buff-preset-name { font-weight: 700; overflow-wrap: anywhere; }
+.buff-preset-summary { font-size: .8rem; color: var(--buff-muted); overflow-wrap: anywhere; }
+.buff-preset-remove {
+    position: absolute; top: .3rem; right: .3rem;
+    width: 1.7rem; height: 1.7rem; padding: 0; line-height: 1;
+    border: none; border-radius: 50%; background: transparent;
+    color: var(--buff-muted); font-size: 1.05rem; cursor: pointer;
+}
+.buff-preset-remove:hover { background: var(--buff-soon); color: #fff; }
+.buff-preset-save { display: flex; gap: .5rem; flex-wrap: wrap; }
+.buff-preset-save .form-control { flex: 1 1 10rem; }
+.buff-preset-save-btn { color: #fff; box-shadow: var(--buff-shadow-s); }
+.buff-preset-save-btn-char { background: var(--buff-char-grad); }
+.buff-preset-save-btn-field { background: var(--buff-field-grad); }
+.buff-preset-clear-btn { color: var(--buff-soon); }
+
 /* フィールド範囲プレビュー */
 .buff-field-range { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
 .buff-field-preview {

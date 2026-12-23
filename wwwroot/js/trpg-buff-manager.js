@@ -11,6 +11,9 @@
 // 戦闘一覧（/Trpg）へ遷移する。ただし非表示・12時間経過による意図的な
 // ポーリング停止は切断ではないため、その間は切断タイマーを止める。
 // 戦闘IDは設定値の表示のみ、revisionは保存値のみ使う。
+// 効果付与プリセットはlocalStorageに保存する（キャラ効果/フィールド効果で別一覧）。
+// 術者・対象は名前で保存し、呼び出し時は同名キャラクタへ当てる（無ければ未選択）。
+// 空欄項目も空欄のまま保存・上書きし、呼び出しはモーダルへ入れるだけで送信しない。
 (function () {
     "use strict";
 
@@ -493,12 +496,15 @@
                 }));
         }
 
-        // 術者・対象の選択肢（取得済みキャラクタから選ぶ）
+        // 術者・対象の選択肢（取得済みキャラクタから選ぶ）。
+        // 術者は未選択（空欄）も選べるよう空の選択肢を先頭に置き、
+        // ポーリング再描画でも未選択のまま保持する（プリセットの空欄保存用）。
         for (const selId of ["effectCaster", "fieldCaster"]) {
             const sel = $(selId);
             const prev = sel.value;
-            sel.innerHTML = state.characters.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
-            if (prev) sel.value = prev;
+            sel.innerHTML = `<option value="">（未選択）</option>`
+                + state.characters.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+            sel.value = prev;
         }
         const targets = $("effectTargets");
         const checked = new Set([...targets.querySelectorAll("input:checked")].map((i) => i.value));
@@ -591,7 +597,8 @@
         return { open, close };
     }
     const effectModalCtl = setupGrantModal(
-        "effectGrantModal", "effectGrantOpenBtn", "data-effect-modal-close", "effectCaster");
+        "effectGrantModal", "effectGrantOpenBtn", "data-effect-modal-close", "effectCaster",
+        () => renderPresets("effect"));
     // フィールド効果モーダル: 範囲プレビュー（円の大きさ＝半径）と永続スイッチをGUIらしく連動させる
     function updateFieldPreview() {
         const radius = parseInt($("fieldRadius").value, 10);
@@ -610,11 +617,202 @@
     }
     const fieldModalCtl = setupGrantModal(
         "fieldGrantModal", "fieldGrantOpenBtn", "data-field-modal-close", "fieldCaster",
-        updateFieldPreview);
+        () => { updateFieldPreview(); renderPresets("field"); });
+
+    // ---- 効果付与プリセット（localStorage） ----
+    // キャラ効果とフィールド効果で別一覧。プリセット名は必須で、同名でも
+    // 上書きせずIDで区別して別個に保存する（並びは保存した順、編集は無し）。
+    // 術者・対象はキャラクタ名で保存し、呼び出し時は現在の戦闘の同名
+    // キャラクタへ当てる。同名が無ければ未選択にする。空欄項目は空欄のまま
+    // 保存し、呼び出し時に空欄で上書きする。呼び出しはモーダルへ値を入れる
+    // だけで送信しない（決定を押して初めて付与する）。
+    const PRESET_STORAGE_KEYS = {
+        effect: "trpg-buff-presets:v1:effect",
+        field: "trpg-buff-presets:v1:field"
+    };
+    function loadPresets(kind) {
+        try {
+            const raw = window.localStorage.getItem(PRESET_STORAGE_KEYS[kind]);
+            if (!raw) return [];
+            const parsed = JSON.parse(raw);
+            if (!Array.isArray(parsed)) return [];
+            return parsed.filter((p) => p && typeof p === "object"
+                && typeof p.presetName === "string" && p.presetName !== "");
+        } catch {
+            return []; // localStorage不可・壊れたJSONでも付与自体は止めない
+        }
+    }
+    function storePresets(kind, presets) {
+        try {
+            window.localStorage.setItem(PRESET_STORAGE_KEYS[kind], JSON.stringify(presets));
+            return true;
+        } catch {
+            showMessage("プリセットを保存できませんでした。ブラウザの保存領域を確認してください。", "danger");
+            return false;
+        }
+    }
+    function newPresetId(presets) {
+        let id;
+        do {
+            id = `p${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+        } while (presets.some((p) => p.id === id));
+        return id;
+    }
+    function casterName(selId) {
+        const c = state.characters.find((x) => String(x.id) === $(selId).value);
+        return c ? c.name : "";
+    }
+    function setCasterByName(selId, name) {
+        const c = name ? state.characters.find((x) => x.name === name) : null;
+        $(selId).value = c ? String(c.id) : "";
+    }
+    function collectEffectPreset(presetName) {
+        const checkedIds = new Set([...$("effectTargets").querySelectorAll("input:checked")].map((i) => i.value));
+        return {
+            presetName,
+            casterName: casterName("effectCaster"),
+            targetNames: state.characters.filter((c) => checkedIds.has(String(c.id))).map((c) => c.name),
+            name: $("effectName").value,
+            description: $("effectDescription").value,
+            turns: $("effectTurns").value,
+            permanent: $("effectPermanent").checked
+        };
+    }
+    function collectFieldPreset(presetName) {
+        return {
+            presetName,
+            casterName: casterName("fieldCaster"),
+            centerX: $("fieldCenterX").value,
+            centerY: $("fieldCenterY").value,
+            radius: $("fieldRadius").value,
+            name: $("fieldName").value,
+            description: $("fieldDescription").value,
+            turns: $("fieldTurns").value,
+            permanent: $("fieldPermanent").checked
+        };
+    }
+    function applyEffectPreset(p) {
+        setCasterByName("effectCaster", p.casterName || "");
+        const targetNames = new Set(Array.isArray(p.targetNames) ? p.targetNames : []);
+        $("effectTargets").querySelectorAll("input[type='checkbox']").forEach((input) => {
+            const c = state.characters.find((x) => String(x.id) === input.value);
+            input.checked = !!c && targetNames.has(c.name);
+        });
+        $("effectName").value = p.name ?? "";
+        $("effectDescription").value = p.description ?? "";
+        $("effectTurns").value = p.turns ?? "";
+        $("effectPermanent").checked = !!p.permanent;
+    }
+    function applyFieldPreset(p) {
+        setCasterByName("fieldCaster", p.casterName || "");
+        $("fieldCenterX").value = p.centerX ?? "";
+        $("fieldCenterY").value = p.centerY ?? "";
+        $("fieldRadius").value = p.radius ?? "";
+        $("fieldName").value = p.name ?? "";
+        $("fieldDescription").value = p.description ?? "";
+        $("fieldTurns").value = p.turns ?? "";
+        $("fieldPermanent").checked = !!p.permanent;
+        updateFieldPreview(); // 半径プレビューと永続時のターン数無効化を追従させる
+    }
+    function presetSummary(kind, p) {
+        const parts = [];
+        if (p.name) parts.push(p.name);
+        if (p.casterName) parts.push(`術者 ${p.casterName}`);
+        if (kind === "effect" && Array.isArray(p.targetNames) && p.targetNames.length) {
+            parts.push(`対象 ${p.targetNames.join("、")}`);
+        }
+        if (kind === "field" && (p.centerX !== "" && p.centerX != null || p.centerY !== "" && p.centerY != null)) {
+            parts.push(`中心 (${p.centerX ?? ""}, ${p.centerY ?? ""})`);
+        }
+        if (kind === "field" && p.radius !== "" && p.radius != null) parts.push(`半径 ${p.radius}m`);
+        parts.push(p.permanent ? "永続" : p.turns !== "" && p.turns != null ? `${p.turns}ターン` : "継続未設定");
+        return parts.join(" / ");
+    }
+    function renderPresets(kind) {
+        const list = $(kind === "effect" ? "effectPresetList" : "fieldPresetList");
+        const presets = loadPresets(kind);
+        list.textContent = "";
+        if (!presets.length) {
+            const empty = document.createElement("p");
+            empty.className = "buff-preset-empty";
+            empty.textContent = "保存済みプリセットはありません";
+            list.appendChild(empty);
+        }
+        for (const p of presets) {
+            const card = document.createElement("div");
+            card.className = `buff-preset-card buff-preset-card-${kind}`;
+            const main = document.createElement("button");
+            main.type = "button";
+            main.className = "buff-preset-main";
+            main.title = "モーダルへ読み込む（送信はしない）";
+            const title = document.createElement("span");
+            title.className = "buff-preset-name";
+            title.textContent = p.presetName; // ユーザー入力はtextContentで入れる
+            const summary = document.createElement("span");
+            summary.className = "buff-preset-summary";
+            summary.textContent = presetSummary(kind, p);
+            main.append(title, summary);
+            main.addEventListener("click", () => {
+                if (kind === "effect") applyEffectPreset(p); else applyFieldPreset(p);
+                showMessage(`プリセット「${p.presetName}」を読み込みました。内容を確認して決定してください。`, "success");
+            });
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "buff-preset-remove";
+            remove.textContent = "×";
+            remove.title = "このプリセットを削除";
+            remove.setAttribute("aria-label", `プリセット「${p.presetName}」を削除`);
+            remove.addEventListener("click", (ev) => {
+                ev.stopPropagation(); // 削除で呼び出しを発火させない
+                const rest = loadPresets(kind).filter((x) => x.id !== p.id);
+                if (storePresets(kind, rest)) renderPresets(kind);
+            });
+            card.append(main, remove);
+            list.appendChild(card);
+        }
+        $(kind === "effect" ? "effectPresetClearBtn" : "fieldPresetClearBtn").disabled = !presets.length;
+    }
+    function setupPresets(kind) {
+        const nameInput = $(kind === "effect" ? "effectPresetName" : "fieldPresetName");
+        $(kind === "effect" ? "effectPresetSaveBtn" : "fieldPresetSaveBtn")
+            .addEventListener("click", () => {
+                const presetName = nameInput.value.trim();
+                if (!presetName) {
+                    showMessage("プリセット名を入力してください。", "warning");
+                    nameInput.focus();
+                    return;
+                }
+                const presets = loadPresets(kind);
+                const preset = kind === "effect"
+                    ? collectEffectPreset(presetName) : collectFieldPreset(presetName);
+                preset.id = newPresetId(presets);
+                presets.push(preset); // 同名でも上書きせず末尾へ追加（保存した順）
+                if (!storePresets(kind, presets)) return;
+                nameInput.value = "";
+                renderPresets(kind);
+                showMessage(`プリセット「${presetName}」を保存しました。`, "success");
+            });
+        nameInput.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") {
+                ev.preventDefault(); // 付与フォームの送信にしない
+                $(kind === "effect" ? "effectPresetSaveBtn" : "fieldPresetSaveBtn").click();
+            }
+        });
+        $(kind === "effect" ? "effectPresetClearBtn" : "fieldPresetClearBtn")
+            .addEventListener("click", () => {
+                if (!loadPresets(kind).length) return;
+                if (!window.confirm("保存済みプリセットを全て削除しますか？")) return;
+                if (storePresets(kind, [])) renderPresets(kind);
+            });
+        renderPresets(kind);
+    }
+    setupPresets("effect");
+    setupPresets("field");
 
     $("effectForm").addEventListener("submit", async (ev) => {
         ev.preventDefault();
         const targetIds = [...$("effectTargets").querySelectorAll("input:checked")].map((i) => parseInt(i.value, 10));
+        if (!casterId("effectCaster")) { showMessage("術者を選んでください。", "warning"); return; }
         if (!targetIds.length) { showMessage("対象を1人以上選んでください。", "warning"); return; }
         const body = {
             casterId: casterId("effectCaster"),
@@ -629,6 +827,7 @@
 
     $("fieldForm").addEventListener("submit", async (ev) => {
         ev.preventDefault();
+        if (!casterId("fieldCaster")) { showMessage("術者を選んでください。", "warning"); return; }
         const ok = await update("POST", `battles/${battleId()}/field-effects`, {
             casterId: casterId("fieldCaster"),
             name: $("fieldName").value.trim(),

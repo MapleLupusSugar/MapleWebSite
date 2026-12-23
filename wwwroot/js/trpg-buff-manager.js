@@ -129,12 +129,12 @@
         const c = state.characters.find((x) => x.id === id);
         return c ? c.name : `#${id}`;
     }
-    // キャラクタ名は単独で出さず、行動グループのメンバーチップと同じ
-    // アイコン付きで表示する（全表示箇所で共通）。
-    // アイコンは1文字だと「キャラクタA/B」「GroupA/B」のように先頭が同じ名前を
-    // 区別できないので、略称ピルにする: 表示幅12単位（全角=2、半角=1）までは
-    // 全文字、それより長い名前は中ほどを省略して先頭7単位…末尾5単位を出す
-    // （末尾のA/Bのような区別に要る文字を残すため）。
+    // キャラクタ名は単独で出さず、所属グループ名のピル付きチップで表示する
+    // （全表示箇所で共通）。ピルの中身はキャラクタ名ではなくグループ名。
+    // グループ名は表示幅12単位（全角=2、半角=1）までは全文字、それより
+    // 長い名前は中ほどを省略して先頭7単位…末尾5単位を出す
+    // （GroupA/Bのように末尾で区別する命名でも区別文字が残るため）。
+    // 所属グループが引けない場合（未所属・戦闘にいない名前）は「未所属」。
     function charWidth(ch) {
         return /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60]/.test(ch) ? 2 : 1;
     }
@@ -155,18 +155,30 @@
         }
         return `${head}…${tail}`;
     }
-    function charChip(name) {
-        const n = String(name ?? "");
-        return `<span class="buff-member"><span class="buff-avatar" aria-hidden="true">${esc(abbrevName(n))}</span><span class="buff-member-name">${esc(n)}</span></span>`;
+    // キャラクタの所属グループ名。引けなければ null（表示側で「未所属」）。
+    function groupNameOf(character) {
+        if (!character || character.groupId === null || character.groupId === undefined) return null;
+        const g = state.groups.find((x) => x.id === character.groupId);
+        return g ? g.name : null;
     }
-    function charChipEl(name) {
+    function groupNameByCharId(id) {
+        return groupNameOf(state.characters.find((x) => x.id === id));
+    }
+    function groupNameByCharName(name) {
+        return groupNameOf(state.characters.find((x) => x.name === name));
+    }
+    function charChip(name, groupName) {
+        const n = String(name ?? "");
+        return `<span class="buff-member"><span class="buff-avatar" aria-hidden="true">${esc(abbrevName(groupName || "未所属"))}</span><span class="buff-member-name">${esc(n)}</span></span>`;
+    }
+    function charChipEl(name, groupName) {
         const n = String(name ?? "");
         const chip = document.createElement("span");
         chip.className = "buff-member";
         const avatar = document.createElement("span");
         avatar.className = "buff-avatar";
         avatar.setAttribute("aria-hidden", "true");
-        avatar.textContent = abbrevName(n);
+        avatar.textContent = abbrevName(groupName || "未所属");
         const label = document.createElement("span");
         label.className = "buff-member-name";
         label.textContent = n; // ユーザー入力はtextContentで入れる
@@ -355,18 +367,18 @@
         title.textContent = `${isField ? "◎ " : "✦ "}${e.name ?? ""}`;
         const meta = document.createElement("div");
         meta.className = "buff-tooltip-meta";
-        // キャラクタ名は頭文字アイコン付きチップで出す
+        // キャラクタ名は所属グループ名ピル付きチップで出す
         const metaText = (t) => {
             const s = document.createElement("span");
             s.textContent = t;
             return s;
         };
         if (isField) {
-            meta.append(metaText("術者:"), charChipEl(charName(e.casterId)),
+            meta.append(metaText("術者:"), charChipEl(charName(e.casterId), groupNameByCharId(e.casterId)),
                 metaText(`/ 中心 (${e.centerX}, ${e.centerY}) / 半径${e.radius}m / ${effectRemainingLabel(e)}`));
         } else {
-            meta.append(metaText("対象:"), charChipEl(charName(e.targetId)),
-                metaText("/ 術者:"), charChipEl(charName(e.casterId)),
+            meta.append(metaText("対象:"), charChipEl(charName(e.targetId), groupNameByCharId(e.targetId)),
+                metaText("/ 術者:"), charChipEl(charName(e.casterId), groupNameByCharId(e.casterId)),
                 metaText(`/ ${effectRemainingLabel(e)}`));
         }
         const desc = document.createElement("div");
@@ -467,7 +479,7 @@
             const mine = effects.filter((e) => e.targetId === targetId).slice().sort((a, b) =>
                 (a.remainingTurns ?? Infinity) - (b.remainingTurns ?? Infinity));
             const bars = mine.length ? mine.map((e) => {
-                const label = `<span class="buff-bar-effect">${esc(e.name)}</span><span>（術者:</span>${charChip(charName(e.casterId))}<span>）</span>`;
+                const label = `<span class="buff-bar-effect">${esc(e.name)}</span><span>（術者:</span>${charChip(charName(e.casterId), groupNameByCharId(e.casterId))}<span>）</span>`;
                 // マウスオーバーで説明ツールチップ（委任ハンドラが data-effect-idx で引く）
                 const attrs = `tabindex="0" data-effect-idx="${effects.indexOf(e)}" aria-label="${esc(effectSummary(e))}"`;
                 // 右端の×で剥奪（確認あり）。切断中は無効化する
@@ -484,7 +496,7 @@
                 const clipped = t > horizon ? " »" : "";
                 return `<div class="buff-bar${cls}" style="width:${width}%" ${attrs}><span class="buff-bar-label">${label}<span>残り${t}ターン${clipped}</span></span>${removeBtn}</div>`;
             }).join("") : `<div class="buff-chart-empty">効果なし</div>`;
-            return `<div class="buff-chart-row"><div class="buff-chart-name">${charChip(charName(targetId))}</div>
+            return `<div class="buff-chart-row"><div class="buff-chart-name">${charChip(charName(targetId), groupNameByCharId(targetId))}</div>
                 <div class="buff-chart-lane" style="--buff-horizon:${horizon}">${bars}</div></div>`;
         }).join("");
         el.innerHTML = `<div class="buff-chart">
@@ -512,7 +524,7 @@
             const hasActing = state.groups.some((g) => g.status === 1);
             const cards = state.groups.map((g) => {
                 const members = state.characters.filter((c) => c.groupId === g.id);
-                const chips = members.length ? members.map((c) => charChip(c.name)).join("")
+                const chips = members.length ? members.map((c) => charChip(c.name, g.name)).join("")
                     : `<span class="buff-member buff-member-none">メンバー不明</span>`;
                 const meta = {
                     0: { cls: "waiting", icon: "○", action: "▶ 手番開始" },
@@ -563,7 +575,7 @@
         const targets = $("effectTargets");
         const checked = new Set([...targets.querySelectorAll("input:checked")].map((i) => i.value));
         targets.innerHTML = state.characters.map((c) =>
-            `<label class="form-check"><input type="checkbox" class="form-check-input" value="${c.id}" ${checked.has(String(c.id)) ? "checked" : ""}>${charChip(c.name)}</label>`).join("");
+            `<label class="form-check"><input type="checkbox" class="form-check-input" value="${c.id}" ${checked.has(String(c.id)) ? "checked" : ""}>${charChip(c.name, groupNameOf(c))}</label>`).join("");
 
         // フィールド効果はカード表示（ホバーで説明、×で剥奪）
         $("fieldEffectsArea").innerHTML = state.fieldEffects.length
@@ -576,7 +588,7 @@
                     <span class="buff-field-card-main">
                         <span class="buff-field-card-name">${esc(e.name)}</span>
                         <span class="buff-field-card-meta">
-                            <span class="buff-chip buff-chip-caster">術者 ${charChip(charName(e.casterId))}</span>
+                            <span class="buff-chip buff-chip-caster">術者 ${charChip(charName(e.casterId), groupNameByCharId(e.casterId))}</span>
                             <span class="buff-chip">中心 (${esc(e.centerX)}, ${esc(e.centerY)})</span>
                             <span class="buff-chip">半径 ${esc(e.radius)}m</span>
                             <span class="buff-chip buff-chip-remain">${esc(effectRemainingLabel(e))}</span>
@@ -768,7 +780,7 @@
         $("fieldPermanent").checked = !!p.permanent;
         updateFieldPreview(); // 半径プレビューと永続時のターン数無効化を追従させる
     }
-    // プリセット要約。キャラクタ名は頭文字アイコン付きチップで出す
+    // プリセット要約。キャラクタ名は所属グループ名ピル付きチップで出す（戦闘にいない名前は「未所属」）
     function appendPresetSummary(el, kind, p) {
         const parts = [];
         const text = (t) => {
@@ -777,9 +789,9 @@
             return s;
         };
         if (p.name) parts.push(text(p.name));
-        if (p.casterName) parts.push(text("術者"), charChipEl(p.casterName));
+        if (p.casterName) parts.push(text("術者"), charChipEl(p.casterName, groupNameByCharName(p.casterName)));
         if (kind === "effect" && Array.isArray(p.targetNames) && p.targetNames.length) {
-            parts.push(text("対象"), ...p.targetNames.map((n) => charChipEl(n)));
+            parts.push(text("対象"), ...p.targetNames.map((n) => charChipEl(n, groupNameByCharName(n))));
         }
         if (kind === "field" && (p.centerX !== "" && p.centerX != null || p.centerY !== "" && p.centerY != null)) {
             parts.push(text(`中心 (${p.centerX ?? ""}, ${p.centerY ?? ""})`));

@@ -1,8 +1,12 @@
 // TRPGバフ管理ツール（ブラウザ側）
 // BackEnd更新系API（TRPG_API_DESIGN v0.1）へ WebApp の中継 /Trpg/Api/* 経由でアクセスする。
 // 戦闘状態は GET /Trpg/Api/battles/{id} のポーリングで同期する。
+// タブが非表示の間はポーリングを止め、再表示で再開する。ページ表示開始から
+// 12時間が経過したらポーリングを完全に止め、再表示しても再開しない
+// （再読み込みで12時間のカウントはリセットされる）。
 // 取得できない間は切断表示のまま更新できず、接続が回復すれば自動で再開する。
-// 切断が1分以上続いたら戦闘一覧（/Trpg）へ遷移する。
+// 切断が1分以上続いたら戦闘一覧（/Trpg）へ遷移する。ただし非表示・12時間経過に
+// よる意図的なポーリング停止は切断ではないため、その間は遷移タイマーを止める。
 // 戦闘IDは設定値の表示のみ、revisionは保存値のみ使う。
 (function () {
     "use strict";
@@ -27,14 +31,37 @@
     // 次に切断したときは改めて1分計る。
     const DISCONNECT_LIMIT_MS = 60 * 1000;
     let disconnectTimer = null;
+    // ポーリングの寿命: ページ表示開始（このスクリプトの実行開始）から12時間。
+    // 非表示の時間も含めて数え、経過後は再表示しても再開しない。
+    const POLLING_LIFETIME_MS = 12 * 60 * 60 * 1000;
+    const pollingStartedAt = Date.now();
+    let pollingTimer = null;    // 次回ポーリングの予約（常に最大1つ）
+    let pollingInFlight = false; // ポーリング起因の取得が通信中か
+    let pollingExpired = false; // 12時間経過で完全停止したか
+    function cancelDisconnectTimer() {
+        if (disconnectTimer !== null) {
+            clearTimeout(disconnectTimer);
+            disconnectTimer = null;
+        }
+    }
+    // 12時間を過ぎていれば完全停止状態にして true を返す。
+    // 非表示中はタイマーが遅延しうるため、再表示時・予約時にもここで判定する。
+    function expirePollingIfNeeded() {
+        if (!pollingExpired && Date.now() - pollingStartedAt >= POLLING_LIFETIME_MS) {
+            pollingExpired = true;
+            if (pollingTimer !== null) {
+                clearTimeout(pollingTimer);
+                pollingTimer = null;
+            }
+            cancelDisconnectTimer(); // 意図的な停止で戦闘一覧へ遷移させない
+        }
+        return pollingExpired;
+    }
     function setConnected(connected) {
         state.connected = connected;
         if (connected) {
-            if (disconnectTimer !== null) {
-                clearTimeout(disconnectTimer);
-                disconnectTimer = null;
-            }
-        } else if (disconnectTimer === null) {
+            cancelDisconnectTimer();
+        } else if (disconnectTimer === null && !document.hidden && !pollingExpired) {
             disconnectTimer = setTimeout(() => {
                 disconnectTimer = null;
                 if (!state.connected) window.location.href = "/Trpg";
@@ -582,11 +609,58 @@
         update("POST", `battles/${battleId()}/redo`, {}, "Redoしました。"));
     $("refreshBtn").addEventListener("click", refresh);
 
-    refresh();
     // ポーリング間隔は appsettings の Trpg:PollingIntervalSeconds（秒、既定2秒）。
     const pollingSeconds = Number(app.dataset.pollingIntervalSeconds);
     const pollingMs = (Number.isFinite(pollingSeconds) && pollingSeconds > 0
         ? Math.max(pollingSeconds, 0.5)
         : 2) * 1000;
-    setInterval(refresh, pollingMs);
+
+    // 次回ポーリングを1回だけ予約する。非表示中・12時間経過後・通信中・
+    // 既に予約済みのときは何もしないので、表示状態の切り替えを繰り返しても
+    // ポーリングが多重実行されない。
+    function schedulePolling() {
+        if (pollingTimer !== null || pollingInFlight) return;
+        if (expirePollingIfNeeded() || document.hidden) return;
+        const remainingMs = POLLING_LIFETIME_MS - (Date.now() - pollingStartedAt);
+        pollingTimer = setTimeout(() => {
+            pollingTimer = null;
+            void poll();
+        }, Math.min(pollingMs, remainingMs));
+    }
+
+    // ポーリング1回分。通信中・非表示・12時間経過後は何もしない。
+    // 完了後にだけ次回を予約する（間隔は取得完了から pollingMs）。
+    // 通信中に非表示になっても、完了時の schedulePolling が非表示を見て
+    // 次回を予約しない。再表示が通信中なら、その完了時に予約される。
+    async function poll() {
+        if (pollingInFlight) return;
+        if (expirePollingIfNeeded() || document.hidden) return;
+        if (pollingTimer !== null) { // 即時実行が予約済みの次回に取って代わる
+            clearTimeout(pollingTimer);
+            pollingTimer = null;
+        }
+        pollingInFlight = true;
+        try {
+            await refresh();
+        } finally {
+            pollingInFlight = false;
+            schedulePolling();
+        }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+            if (pollingTimer !== null) {
+                clearTimeout(pollingTimer);
+                pollingTimer = null;
+            }
+            cancelDisconnectTimer(); // 非表示中の経過で戦闘一覧へ遷移させない
+        } else {
+            void poll(); // 再表示で即時取得して再開（12時間経過後は poll 内で止まる）
+        }
+    });
+
+    // 表示中でも12時間ちょうどで止める（非表示で遅延した場合は再表示時に判定）。
+    setTimeout(expirePollingIfNeeded, POLLING_LIFETIME_MS);
+    void poll(); // 初回取得。非表示で開かれた場合は再表示まで取得しない
 })();

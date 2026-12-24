@@ -1003,6 +1003,98 @@
             list.appendChild(card);
         }
         $(kind === "effect" ? "effectPresetClearBtn" : "fieldPresetClearBtn").disabled = !presets.length;
+        $(kind === "effect" ? "effectPresetDownloadBtn" : "fieldPresetDownloadBtn").disabled = !presets.length;
+    }
+    // プリセットのJSONダウンロード／アップロード。キャラ効果とフィールド効果は
+    // 別ファイルで、種類（kind）をファイル内にも書いて取り違えを弾く。
+    // アップロードは既存を消さず末尾へ追加し、IDは振り直す（同名も別個）。
+    const PRESET_EXPORT_FILES = {
+        effect: "trpg-character-presets.json",
+        field: "trpg-field-presets.json"
+    };
+    function downloadPresets(kind) {
+        const presets = loadPresets(kind);
+        if (!presets.length) {
+            showMessage("ダウンロードできるプリセットがありません。", "warning");
+            return;
+        }
+        const data = {
+            type: "trpg-buff-presets",
+            kind,
+            version: 1,
+            presets: presets.map(({ id, ...rest }) => rest) // IDは端末内だけのものなので含めない
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = PRESET_EXPORT_FILES[kind];
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showMessage(`プリセット${presets.length}件をダウンロードしました。`, "success");
+    }
+    // アップロードされた1件を検証して保存形式へ整える。形が合わなければ null。
+    // 旧形式（casterName / targetNames の名前のみ）も受け付ける。
+    function sanitizeImportedPreset(kind, p) {
+        if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+        if (typeof p.presetName !== "string" || p.presetName.trim() === "") return null;
+        // もう一方の種類の項目を持つものは取り違えとして弾く
+        if (kind === "effect" && ("centerX" in p || "centerY" in p || "radius" in p)) return null;
+        if (kind === "field" && ("targets" in p || "targetNames" in p)) return null;
+        const str = (v) => typeof v === "string" ? v
+            : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
+        const caster = normalizeCharRef(p.caster, p.casterName);
+        const base = {
+            presetName: p.presetName,
+            caster,
+            casterName: caster ? caster.name : "",
+            name: str(p.name),
+            description: str(p.description),
+            turns: str(p.turns),
+            permanent: !!p.permanent
+        };
+        if (kind === "effect") {
+            const targets = presetTargetRefs(p);
+            return { ...base, targets, targetNames: targets.map((t) => t.name) };
+        }
+        return { ...base, centerX: str(p.centerX), centerY: str(p.centerY), radius: str(p.radius) };
+    }
+    // ファイル内容を検証する。合わなければ null（何も変更しない）。
+    // 書き出した封筒形式のほか、プリセット配列だけのJSONも受け付ける。
+    function parseImportedPresets(kind, text) {
+        let parsed;
+        try { parsed = JSON.parse(text); } catch { return null; }
+        let list = null;
+        if (Array.isArray(parsed)) {
+            list = parsed;
+        } else if (parsed && typeof parsed === "object"
+            && parsed.type === "trpg-buff-presets" && Array.isArray(parsed.presets)) {
+            if (parsed.kind !== kind) return null; // キャラ用とフィールド用の取り違え
+            list = parsed.presets;
+        }
+        if (!list || !list.length) return null;
+        const sanitized = list.map((p) => sanitizeImportedPreset(kind, p));
+        return sanitized.every(Boolean) ? sanitized : null;
+    }
+    async function uploadPresets(kind, file) {
+        const imported = parseImportedPresets(kind, await file.text());
+        if (!imported) {
+            showMessage(kind === "effect"
+                ? "キャラ効果プリセットのJSONとして読み込めませんでした。ファイルを確認してください。"
+                : "フィールド効果プリセットのJSONとして読み込めませんでした。ファイルを確認してください。",
+                "warning");
+            return;
+        }
+        const presets = loadPresets(kind);
+        for (const preset of imported) {
+            preset.id = newPresetId(presets);
+            presets.push(preset); // 既存は消さず末尾へ追加
+        }
+        if (!storePresets(kind, presets)) return;
+        renderPresets(kind);
+        showMessage(`プリセット${imported.length}件を追加しました。`, "success");
     }
     function setupPresets(kind) {
         const nameInput = $(kind === "effect" ? "effectPresetName" : "fieldPresetName");
@@ -1039,6 +1131,16 @@
                     nameInput.focus();
                 }
             });
+        $(kind === "effect" ? "effectPresetDownloadBtn" : "fieldPresetDownloadBtn")
+            .addEventListener("click", () => downloadPresets(kind));
+        const fileInput = $(kind === "effect" ? "effectPresetFile" : "fieldPresetFile");
+        $(kind === "effect" ? "effectPresetUploadBtn" : "fieldPresetUploadBtn")
+            .addEventListener("click", () => fileInput.click());
+        fileInput.addEventListener("change", async () => {
+            const file = fileInput.files && fileInput.files[0];
+            fileInput.value = ""; // 同じファイルを続けて選んでも発火させる
+            if (file) await uploadPresets(kind, file);
+        });
         renderPresets(kind);
     }
     setupPresets("effect");

@@ -457,6 +457,7 @@ body.buff-modal-open { overflow: hidden; }
 .buff-preset-save-btn-char { background: var(--buff-char-grad); }
 .buff-preset-save-btn-field { background: var(--buff-field-grad); }
 .buff-preset-clear-btn { color: var(--buff-soon); }
+.buff-preset-io-btn { font-size: .85rem; padding-inline: .4rem; }
 
 /* フィールド範囲プレビュー */
 .buff-field-range { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }

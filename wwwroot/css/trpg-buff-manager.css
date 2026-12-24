@@ -97,6 +97,7 @@
 .buff-btn-secondary { background: var(--buff-surface); border-color: var(--buff-border); color: var(--buff-ink); }
 .buff-btn-secondary:hover:not(:disabled) { border-color: var(--buff-field); color: var(--buff-field); filter: none; }
 .buff-btn-ghost { background: transparent; color: var(--buff-muted); }
+.buff-btn-danger { background: linear-gradient(135deg, #fa5252, #c92a2a); color: #fff; box-shadow: var(--buff-shadow-s); }
 .buff-btn-ghost:hover:not(:disabled) { background: var(--buff-surface-soft); color: var(--buff-ink); filter: none; box-shadow: none; }
 .buff-actions { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
 .buff-actions .buff-btn-primary { padding-inline: 1.6rem; }
@@ -356,6 +357,9 @@ body.buff-modal-open { overflow: hidden; }
 }
 .buff-modal-char { border-top: .4rem solid var(--buff-char); }
 .buff-modal-field { border-top: .4rem solid #0dcaf0; }
+/* 確認モーダルは付与モーダル（z-index:1050）より上、通知ポップアップ（1060）より下 */
+.buff-modal-backdrop-confirm { z-index: 1055; }
+.buff-modal-confirm { max-width: 28rem; }
 /* 付与モーダルはフォーム左・プリセット右の2カラム。幅はプリセット数によらず固定 */
 .buff-modal-grant { max-width: 52rem; }
 .buff-grant-layout { display: flex; align-items: stretch; gap: .85rem; }

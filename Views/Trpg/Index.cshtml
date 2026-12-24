@@ -215,6 +215,21 @@
         </div>
     </div>
 
+    <div id="confirmModal" class="buff-modal-backdrop buff-modal-backdrop-confirm d-none">
+        <div class="buff-modal buff-modal-confirm buff-modal-field" role="alertdialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+            <div class="buff-modal-header buff-modal-header-field">
+                <span class="buff-modal-icon buff-modal-icon-field" aria-hidden="true">⚠</span>
+                <h2 id="confirmModalTitle"></h2>
+            </div>
+            <div class="buff-modal-body">
+                <div class="buff-modal-footer">
+                    <button id="confirmCancelBtn" type="button" class="buff-btn buff-btn-secondary">キャンセル</button>
+                    <button id="confirmOkBtn" type="button" class="buff-btn buff-btn-danger"></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="disconnectModal" class="buff-modal-backdrop d-none">
         <div class="buff-modal buff-modal-field" role="alertdialog" aria-modal="true" aria-labelledby="disconnectModalTitle">
             <div class="buff-modal-header buff-modal-header-field">

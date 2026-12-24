@@ -16,6 +16,8 @@
 // キャラクタ名が一致するキャラクタへ優先して当てる（無ければ同名へ、
 // それも無ければ未選択）。旧形式（名前のみ）のプリセットも読み込める。
 // 空欄項目も空欄のまま保存・上書きし、呼び出しはモーダルへ入れるだけで送信しない。
+// 剥奪・プリセット全削除の確認は画面内モーダルで行う（ブラウザ標準の
+// 確認ダイアログは自動操作でキャンセルされ、無言で何も起きなくなるため）。
 (function () {
     "use strict";
 
@@ -363,6 +365,70 @@
     }
 
 
+    // 画面内確認モーダル（剥奪・プリセット全削除共通）。文言は従来の
+    // ブラウザ標準ダイアログと同じ。キャンセル・背景クリック・Escでは
+    // 何もせず閉じ、確認ボタンを押したときだけ true を返す。
+    // 付与モーダルより上（z-index 1055）、通知ポップアップ（1060）より下。
+    let confirmResolve = null; // 表示中の確認の解決関数（多重表示・二重送信防止）
+    let confirmOpener = null;  // 閉じたときにフォーカスを戻す要素
+    function showConfirm(message, confirmLabel) {
+        return new Promise((resolve) => {
+            if (confirmResolve) { resolve(false); return; } // 表示中は重ねない
+            confirmResolve = resolve;
+            confirmOpener = document.activeElement;
+            $("confirmModalTitle").textContent = message; // 効果名等はtextContentで入れる
+            const okBtn = $("confirmOkBtn");
+            okBtn.textContent = confirmLabel;
+            okBtn.disabled = false;
+            $("confirmCancelBtn").disabled = false;
+            $("confirmModal").classList.remove("d-none");
+            document.body.classList.add("buff-modal-open");
+            $("confirmCancelBtn").focus(); // 破壊的操作なので初期フォーカスはキャンセル側
+        });
+    }
+    function settleConfirm(result) {
+        if (!confirmResolve) return; // 二重クリック等で二度解決しない
+        const resolve = confirmResolve;
+        confirmResolve = null;
+        $("confirmOkBtn").disabled = true;
+        $("confirmCancelBtn").disabled = true;
+        $("confirmModal").classList.add("d-none");
+        if (!grantModalOpen()
+                && $("pollingExpiredModal").classList.contains("d-none")
+                && $("disconnectModal").classList.contains("d-none")) {
+            document.body.classList.remove("buff-modal-open");
+        }
+        if (confirmOpener && !confirmOpener.disabled && document.contains(confirmOpener)
+                && typeof confirmOpener.focus === "function") {
+            confirmOpener.focus();
+        }
+        confirmOpener = null;
+        resolve(result);
+        // 確認表示中に待っていた期限・切断モーダルがあれば出す
+        maybeShowDisconnectModal();
+        maybeShowPollingExpiredModal();
+    }
+    $("confirmOkBtn").addEventListener("click", () => settleConfirm(true));
+    $("confirmCancelBtn").addEventListener("click", () => settleConfirm(false));
+    $("confirmModal").addEventListener("click", (ev) => {
+        if (ev.target === $("confirmModal")) settleConfirm(false); // 背景クリックでキャンセル
+    });
+    $("confirmModal").addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") {
+            ev.preventDefault();
+            ev.stopPropagation(); // 下の付与モーダルまで閉じない
+            settleConfirm(false);
+            return;
+        }
+        if (ev.key !== "Tab") return;
+        ev.stopPropagation();
+        const focusables = [$("confirmCancelBtn"), $("confirmOkBtn")].filter((b) => !b.disabled);
+        if (!focusables.length) return;
+        const first = focusables[0], last = focusables[focusables.length - 1];
+        if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+        else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+    });
+
     // タイムラインのバーにマウスオーバー/フォーカス/タップで説明ツールチップを出す
     const effectTooltip = document.createElement("div");
     effectTooltip.className = "buff-tooltip";
@@ -463,7 +529,7 @@
                 if (el && !tooltipPinnedBar && !el.contains(ev.relatedTarget)) hideEffectTooltip();
             });
             // タッチ等: タップで表示/非表示を切り替える。×は確認してから剥奪
-            container.addEventListener("click", (ev) => {
+            container.addEventListener("click", async (ev) => {
                 const el = targetOf(ev);
                 if (!el) return;
                 const removeBtn = ev.target.closest ? ev.target.closest(".buff-bar-remove, .buff-field-remove") : null;
@@ -473,7 +539,7 @@
                                       : state.effects[Number(el.dataset.effectIdx)];
                     hideEffectTooltip();
                     if (!e || e.id === undefined || e.id === null) return;
-                    if (!window.confirm(`「${e.name ?? ""}」を剥奪しますか？`)) return;
+                    if (!await showConfirm(`「${e.name ?? ""}」を剥奪しますか？`, "剥奪する")) return;
                     if (isField) update("DELETE", `battles/${battleId()}/field-effects/${e.id}`, undefined, "フィールド効果を剥奪しました。");
                     else update("DELETE", `battles/${battleId()}/effects/${e.id}`, undefined, "効果を剥奪しました。");
                     return;
@@ -686,6 +752,7 @@
         });
         document.addEventListener("keydown", (ev) => {
             if (modal.classList.contains("d-none")) return;
+            if (!$("confirmModal").classList.contains("d-none")) return; // 確認モーダルが上にある間は触らない
             if (ev.key === "Escape") { close(); return; }
             if (ev.key !== "Tab") return;
             const focusables = [...modal.querySelectorAll(
@@ -964,10 +1031,13 @@
             }
         });
         $(kind === "effect" ? "effectPresetClearBtn" : "fieldPresetClearBtn")
-            .addEventListener("click", () => {
+            .addEventListener("click", async () => {
                 if (!loadPresets(kind).length) return;
-                if (!window.confirm("保存済みプリセットを全て削除しますか？")) return;
-                if (storePresets(kind, [])) renderPresets(kind);
+                if (!await showConfirm("保存済みプリセットを全て削除しますか？", "全削除する")) return;
+                if (storePresets(kind, [])) {
+                    renderPresets(kind); // 全削除ボタンは無効化されるので名前入力へフォーカスを移す
+                    nameInput.focus();
+                }
             });
         renderPresets(kind);
     }
@@ -1021,6 +1091,7 @@
     }
     function maybeShowPollingExpiredModal() {
         if (!pollingExpired || grantModalOpen()) return;
+        if (!$("confirmModal").classList.contains("d-none")) return; // 確認モーダル表示中は待つ
         if (!$("disconnectModal").classList.contains("d-none")) return; // 切断モーダルが先
         const modal = $("pollingExpiredModal");
         if (!modal.classList.contains("d-none")) return; // 既に表示中なら重ねない
@@ -1041,6 +1112,7 @@
     // 表示中の接続回復は起こらない（遅延中に回復した場合は表示自体が取り消される）。
     function maybeShowDisconnectModal() {
         if (!disconnectModalPending || grantModalOpen()) return;
+        if (!$("confirmModal").classList.contains("d-none")) return; // 確認モーダル表示中は待つ
         if (!$("pollingExpiredModal").classList.contains("d-none")) return; // 期限モーダル表示中は待つ
         const modal = $("disconnectModal");
         if (!modal.classList.contains("d-none")) return; // 既に表示中なら重ねない

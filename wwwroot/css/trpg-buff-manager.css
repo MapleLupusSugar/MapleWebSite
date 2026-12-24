@@ -97,6 +97,7 @@
 .buff-btn-secondary { background: var(--buff-surface); border-color: var(--buff-border); color: var(--buff-ink); }
 .buff-btn-secondary:hover:not(:disabled) { border-color: var(--buff-field); color: var(--buff-field); filter: none; }
 .buff-btn-ghost { background: transparent; color: var(--buff-muted); }
+.buff-back-btn { text-decoration: none; }
 .buff-btn-danger { background: linear-gradient(135deg, #fa5252, #c92a2a); color: #fff; box-shadow: var(--buff-shadow-s); }
 .buff-btn-ghost:hover:not(:disabled) { background: var(--buff-surface-soft); color: var(--buff-ink); filter: none; box-shadow: none; }
 .buff-actions { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }

@@ -5,6 +5,7 @@
 
 <div class="buff-app" id="buffApp" data-battle-id="@ViewData["BattleId"]" data-polling-interval-seconds="@ViewData["PollingIntervalSeconds"]">
     <div class="buff-header">
+        <a class="buff-btn buff-btn-secondary buff-back-btn" asp-controller="Trpg" asp-action="Index"><span aria-hidden="true">←</span>一覧に戻る</a>
         <h1>バフ管理</h1>
         <div class="buff-status">
             <span id="connBadge" class="badge bg-secondary">接続確認中</span>

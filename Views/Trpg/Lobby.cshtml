@@ -3,8 +3,8 @@
 }
 @*
     戦闘一覧（ロビー）画面。ナビの Buff（/Trpg）と /Trpg/Lobby で開く。
-    戦闘一覧を返すAPIがまだ無いため、カードは「サンプル戦闘 / ID：1」固定で、
-    戦闘ID 1 のバフ管理画面（/Trpg/Battle/1）へリンクする。
+    戦闘一覧を返すAPIがまだ無いため、カードは戦闘ID 1〜3 のサンプル固定で、
+    各戦闘IDのバフ管理画面（/Trpg/Battle/{id}）へリンクする。
 
     TODO: 戦闘一覧APIができたら接続する。想定する形（要BackEnd側とすり合わせ）:
       GET /api/trpg/battles
@@ -27,21 +27,24 @@
         </div>
         <div class="card-body">
             <div class="lobby-grid">
-                <a class="lobby-battle-card" asp-controller="Trpg" asp-action="Battle" asp-route-id="1">
-                    <span class="lobby-battle-head">
-                        <span class="lobby-battle-icon" aria-hidden="true">⚔</span>
-                        <span class="lobby-battle-title">
-                            <span class="lobby-battle-name">サンプル戦闘</span>
-                            <span class="lobby-battle-id">ID：1</span>
+                @foreach (var battleId in new[] { 1, 2, 3 })
+                {
+                    <a class="lobby-battle-card" asp-controller="Trpg" asp-action="Battle" asp-route-id="@battleId">
+                        <span class="lobby-battle-head">
+                            <span class="lobby-battle-icon" aria-hidden="true">⚔</span>
+                            <span class="lobby-battle-title">
+                                <span class="lobby-battle-name">@(battleId == 1 ? "サンプル戦闘" : $"サンプル戦闘{battleId}")</span>
+                                <span class="lobby-battle-id">ID：@battleId</span>
+                            </span>
                         </span>
-                    </span>
-                    <span class="buff-grant-btn buff-grant-btn-char lobby-open-btn">
-                        <span class="buff-grant-btn-icon" aria-hidden="true">▶</span>この戦闘を開く
-                    </span>
-                </a>
+                        <span class="buff-grant-btn buff-grant-btn-char lobby-open-btn">
+                            <span class="buff-grant-btn-icon" aria-hidden="true">▶</span>この戦闘を開く
+                        </span>
+                    </a>
+                }
             </div>
         </div>
     </section>
 
-    <p class="buff-footnote">戦闘一覧APIがまだ無いため、サンプル表示（戦闘ID 1固定）。</p>
+    <p class="buff-footnote">戦闘一覧APIがまだ無いため、サンプル表示（戦闘ID 1〜3固定）。</p>
 </div>

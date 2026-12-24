@@ -25,8 +25,8 @@ public class TrpgController : Controller
 
     /// <summary>
     /// 戦闘一覧（ロビー）画面。/Trpg（ナビの Buff）と /Trpg/Lobby。
-    /// 戦闘一覧APIがまだ無いため、カードは「サンプル戦闘 / ID：1」固定で、
-    /// 戦闘ID 1 のバフ管理画面へリンクする。
+    /// 戦闘一覧APIがまだ無いため、カードは戦闘ID 1〜3 のサンプル固定で、
+    /// 各戦闘IDのバフ管理画面へリンクする。
     /// TODO: 戦闘一覧APIができたら、ここで一覧を取得してViewへ渡すか、
     ///       画面側JSから /Trpg/Api/battles 等を叩く形に接続し、実データのカードに差し替える。
     /// </summary>

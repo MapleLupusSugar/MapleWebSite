@@ -416,6 +416,7 @@ body.buff-modal-open { overflow: hidden; }
 }
 .buff-permanent-switch { padding-bottom: .55rem; font-weight: 600; }
 .buff-modal-footer { display: flex; gap: .55rem; justify-content: flex-end; flex-wrap: wrap; }
+.buff-clear-btn { margin-right: auto; }
 
 /* 付与プリセット（モーダル右側、localStorage保存）。一覧は内部スクロールで、
    個数が増えてもモーダルの大きさは変わらない */

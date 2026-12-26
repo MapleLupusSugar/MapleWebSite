@@ -930,6 +930,34 @@
         $("fieldPermanent").checked = !!p.permanent;
         updateFieldPreview(); // 半径プレビューと永続時のターン数無効化を追従させる
     }
+    // 入力欄クリア（両付与モーダル共通の考え方）: 付与フォームの入力だけを
+    // 空欄の初期状態へ戻す。プリセット名の入力と保存済みプリセットは消さない。
+    // 継続ターン数も既定値へは戻さず空欄にする（プリセットの空欄保存と同じ扱い）。
+    function clearEffectForm() {
+        $("effectCaster").value = "";
+        $("effectTargets").querySelectorAll("input[type='checkbox']").forEach((input) => {
+            input.checked = false;
+        });
+        $("effectName").value = "";
+        $("effectDescription").value = "";
+        $("effectTurns").value = "";
+        $("effectPermanent").checked = false;
+        $("effectCaster").focus();
+    }
+    function clearFieldForm() {
+        $("fieldCaster").value = "";
+        $("fieldName").value = "";
+        $("fieldDescription").value = "";
+        $("fieldCenterX").value = "";
+        $("fieldCenterY").value = "";
+        $("fieldRadius").value = "";
+        $("fieldTurns").value = "";
+        $("fieldPermanent").checked = false;
+        updateFieldPreview(); // プレビュー円・ラベルとターン数入力の有効化を追従させる
+        $("fieldCaster").focus();
+    }
+    $("effectClearBtn").addEventListener("click", clearEffectForm);
+    $("fieldClearBtn").addEventListener("click", clearFieldForm);
     // プリセット要約。キャラクタ名は所属グループ名ピル付きチップで出す。
     // ピルは保存されたグループ名（旧形式は現在の戦闘から引く。引けなければ「未所属」）。
     function presetRefChip(ref) {

@@ -66,6 +66,7 @@ public class TrpgController : Controller
     [Route("Trpg/Api/{**path}")]
     public async Task<IActionResult> ApiProxy(string? path, CancellationToken cancellationToken)
     {
+        //設定値から、API送り先を取得　無いならエラ―出しとけ
         var baseUrl = _configuration["Trpg:ApiBaseUrl"];
         if (string.IsNullOrWhiteSpace(baseUrl))
         {

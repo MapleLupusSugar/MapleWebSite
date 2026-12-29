@@ -16,6 +16,8 @@
 // キャラクタ名が一致するキャラクタへ優先して当てる（無ければ同名へ、
 // それも無ければ未選択）。旧形式（名前のみ）のプリセットも読み込める。
 // 空欄項目も空欄のまま保存・上書きし、呼び出しはモーダルへ入れるだけで送信しない。
+// 剥奪・プリセット全削除の確認は画面内モーダルで行う（ブラウザ標準の
+// 確認ダイアログは自動操作でキャンセルされ、無言で何も起きなくなるため）。
 (function () {
     "use strict";
 
@@ -363,6 +365,70 @@
     }
 
 
+    // 画面内確認モーダル（剥奪・プリセット全削除共通）。文言は従来の
+    // ブラウザ標準ダイアログと同じ。キャンセル・背景クリック・Escでは
+    // 何もせず閉じ、確認ボタンを押したときだけ true を返す。
+    // 付与モーダルより上（z-index 1055）、通知ポップアップ（1060）より下。
+    let confirmResolve = null; // 表示中の確認の解決関数（多重表示・二重送信防止）
+    let confirmOpener = null;  // 閉じたときにフォーカスを戻す要素
+    function showConfirm(message, confirmLabel) {
+        return new Promise((resolve) => {
+            if (confirmResolve) { resolve(false); return; } // 表示中は重ねない
+            confirmResolve = resolve;
+            confirmOpener = document.activeElement;
+            $("confirmModalTitle").textContent = message; // 効果名等はtextContentで入れる
+            const okBtn = $("confirmOkBtn");
+            okBtn.textContent = confirmLabel;
+            okBtn.disabled = false;
+            $("confirmCancelBtn").disabled = false;
+            $("confirmModal").classList.remove("d-none");
+            document.body.classList.add("buff-modal-open");
+            $("confirmCancelBtn").focus(); // 破壊的操作なので初期フォーカスはキャンセル側
+        });
+    }
+    function settleConfirm(result) {
+        if (!confirmResolve) return; // 二重クリック等で二度解決しない
+        const resolve = confirmResolve;
+        confirmResolve = null;
+        $("confirmOkBtn").disabled = true;
+        $("confirmCancelBtn").disabled = true;
+        $("confirmModal").classList.add("d-none");
+        if (!grantModalOpen()
+                && $("pollingExpiredModal").classList.contains("d-none")
+                && $("disconnectModal").classList.contains("d-none")) {
+            document.body.classList.remove("buff-modal-open");
+        }
+        if (confirmOpener && !confirmOpener.disabled && document.contains(confirmOpener)
+                && typeof confirmOpener.focus === "function") {
+            confirmOpener.focus();
+        }
+        confirmOpener = null;
+        resolve(result);
+        // 確認表示中に待っていた期限・切断モーダルがあれば出す
+        maybeShowDisconnectModal();
+        maybeShowPollingExpiredModal();
+    }
+    $("confirmOkBtn").addEventListener("click", () => settleConfirm(true));
+    $("confirmCancelBtn").addEventListener("click", () => settleConfirm(false));
+    $("confirmModal").addEventListener("click", (ev) => {
+        if (ev.target === $("confirmModal")) settleConfirm(false); // 背景クリックでキャンセル
+    });
+    $("confirmModal").addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") {
+            ev.preventDefault();
+            ev.stopPropagation(); // 下の付与モーダルまで閉じない
+            settleConfirm(false);
+            return;
+        }
+        if (ev.key !== "Tab") return;
+        ev.stopPropagation();
+        const focusables = [$("confirmCancelBtn"), $("confirmOkBtn")].filter((b) => !b.disabled);
+        if (!focusables.length) return;
+        const first = focusables[0], last = focusables[focusables.length - 1];
+        if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+        else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+    });
+
     // タイムラインのバーにマウスオーバー/フォーカス/タップで説明ツールチップを出す
     const effectTooltip = document.createElement("div");
     effectTooltip.className = "buff-tooltip";
@@ -463,7 +529,7 @@
                 if (el && !tooltipPinnedBar && !el.contains(ev.relatedTarget)) hideEffectTooltip();
             });
             // タッチ等: タップで表示/非表示を切り替える。×は確認してから剥奪
-            container.addEventListener("click", (ev) => {
+            container.addEventListener("click", async (ev) => {
                 const el = targetOf(ev);
                 if (!el) return;
                 const removeBtn = ev.target.closest ? ev.target.closest(".buff-bar-remove, .buff-field-remove") : null;
@@ -473,7 +539,7 @@
                                       : state.effects[Number(el.dataset.effectIdx)];
                     hideEffectTooltip();
                     if (!e || e.id === undefined || e.id === null) return;
-                    if (!window.confirm(`「${e.name ?? ""}」を剥奪しますか？`)) return;
+                    if (!await showConfirm(`「${e.name ?? ""}」を剥奪しますか？`, "剥奪する")) return;
                     if (isField) update("DELETE", `battles/${battleId()}/field-effects/${e.id}`, undefined, "フィールド効果を剥奪しました。");
                     else update("DELETE", `battles/${battleId()}/effects/${e.id}`, undefined, "効果を剥奪しました。");
                     return;
@@ -686,6 +752,7 @@
         });
         document.addEventListener("keydown", (ev) => {
             if (modal.classList.contains("d-none")) return;
+            if (!$("confirmModal").classList.contains("d-none")) return; // 確認モーダルが上にある間は触らない
             if (ev.key === "Escape") { close(); return; }
             if (ev.key !== "Tab") return;
             const focusables = [...modal.querySelectorAll(
@@ -863,6 +930,34 @@
         $("fieldPermanent").checked = !!p.permanent;
         updateFieldPreview(); // 半径プレビューと永続時のターン数無効化を追従させる
     }
+    // 入力欄クリア（両付与モーダル共通の考え方）: 付与フォームの入力だけを
+    // 空欄の初期状態へ戻す。プリセット名の入力と保存済みプリセットは消さない。
+    // 継続ターン数も既定値へは戻さず空欄にする（プリセットの空欄保存と同じ扱い）。
+    function clearEffectForm() {
+        $("effectCaster").value = "";
+        $("effectTargets").querySelectorAll("input[type='checkbox']").forEach((input) => {
+            input.checked = false;
+        });
+        $("effectName").value = "";
+        $("effectDescription").value = "";
+        $("effectTurns").value = "";
+        $("effectPermanent").checked = false;
+        $("effectCaster").focus();
+    }
+    function clearFieldForm() {
+        $("fieldCaster").value = "";
+        $("fieldName").value = "";
+        $("fieldDescription").value = "";
+        $("fieldCenterX").value = "";
+        $("fieldCenterY").value = "";
+        $("fieldRadius").value = "";
+        $("fieldTurns").value = "";
+        $("fieldPermanent").checked = false;
+        updateFieldPreview(); // プレビュー円・ラベルとターン数入力の有効化を追従させる
+        $("fieldCaster").focus();
+    }
+    $("effectClearBtn").addEventListener("click", clearEffectForm);
+    $("fieldClearBtn").addEventListener("click", clearFieldForm);
     // プリセット要約。キャラクタ名は所属グループ名ピル付きチップで出す。
     // ピルは保存されたグループ名（旧形式は現在の戦闘から引く。引けなければ「未所属」）。
     function presetRefChip(ref) {
@@ -936,6 +1031,98 @@
             list.appendChild(card);
         }
         $(kind === "effect" ? "effectPresetClearBtn" : "fieldPresetClearBtn").disabled = !presets.length;
+        $(kind === "effect" ? "effectPresetDownloadBtn" : "fieldPresetDownloadBtn").disabled = !presets.length;
+    }
+    // プリセットのJSONダウンロード／アップロード。キャラ効果とフィールド効果は
+    // 別ファイルで、種類（kind）をファイル内にも書いて取り違えを弾く。
+    // アップロードは既存を消さず末尾へ追加し、IDは振り直す（同名も別個）。
+    const PRESET_EXPORT_FILES = {
+        effect: "trpg-character-presets.json",
+        field: "trpg-field-presets.json"
+    };
+    function downloadPresets(kind) {
+        const presets = loadPresets(kind);
+        if (!presets.length) {
+            showMessage("ダウンロードできるプリセットがありません。", "warning");
+            return;
+        }
+        const data = {
+            type: "trpg-buff-presets",
+            kind,
+            version: 1,
+            presets: presets.map(({ id, ...rest }) => rest) // IDは端末内だけのものなので含めない
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = PRESET_EXPORT_FILES[kind];
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showMessage(`プリセット${presets.length}件をダウンロードしました。`, "success");
+    }
+    // アップロードされた1件を検証して保存形式へ整える。形が合わなければ null。
+    // 旧形式（casterName / targetNames の名前のみ）も受け付ける。
+    function sanitizeImportedPreset(kind, p) {
+        if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+        if (typeof p.presetName !== "string" || p.presetName.trim() === "") return null;
+        // もう一方の種類の項目を持つものは取り違えとして弾く
+        if (kind === "effect" && ("centerX" in p || "centerY" in p || "radius" in p)) return null;
+        if (kind === "field" && ("targets" in p || "targetNames" in p)) return null;
+        const str = (v) => typeof v === "string" ? v
+            : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
+        const caster = normalizeCharRef(p.caster, p.casterName);
+        const base = {
+            presetName: p.presetName,
+            caster,
+            casterName: caster ? caster.name : "",
+            name: str(p.name),
+            description: str(p.description),
+            turns: str(p.turns),
+            permanent: !!p.permanent
+        };
+        if (kind === "effect") {
+            const targets = presetTargetRefs(p);
+            return { ...base, targets, targetNames: targets.map((t) => t.name) };
+        }
+        return { ...base, centerX: str(p.centerX), centerY: str(p.centerY), radius: str(p.radius) };
+    }
+    // ファイル内容を検証する。合わなければ null（何も変更しない）。
+    // 書き出した封筒形式のほか、プリセット配列だけのJSONも受け付ける。
+    function parseImportedPresets(kind, text) {
+        let parsed;
+        try { parsed = JSON.parse(text); } catch { return null; }
+        let list = null;
+        if (Array.isArray(parsed)) {
+            list = parsed;
+        } else if (parsed && typeof parsed === "object"
+            && parsed.type === "trpg-buff-presets" && Array.isArray(parsed.presets)) {
+            if (parsed.kind !== kind) return null; // キャラ用とフィールド用の取り違え
+            list = parsed.presets;
+        }
+        if (!list || !list.length) return null;
+        const sanitized = list.map((p) => sanitizeImportedPreset(kind, p));
+        return sanitized.every(Boolean) ? sanitized : null;
+    }
+    async function uploadPresets(kind, file) {
+        const imported = parseImportedPresets(kind, await file.text());
+        if (!imported) {
+            showMessage(kind === "effect"
+                ? "キャラ効果プリセットのJSONとして読み込めませんでした。ファイルを確認してください。"
+                : "フィールド効果プリセットのJSONとして読み込めませんでした。ファイルを確認してください。",
+                "warning");
+            return;
+        }
+        const presets = loadPresets(kind);
+        for (const preset of imported) {
+            preset.id = newPresetId(presets);
+            presets.push(preset); // 既存は消さず末尾へ追加
+        }
+        if (!storePresets(kind, presets)) return;
+        renderPresets(kind);
+        showMessage(`プリセット${imported.length}件を追加しました。`, "success");
     }
     function setupPresets(kind) {
         const nameInput = $(kind === "effect" ? "effectPresetName" : "fieldPresetName");
@@ -964,11 +1151,24 @@
             }
         });
         $(kind === "effect" ? "effectPresetClearBtn" : "fieldPresetClearBtn")
-            .addEventListener("click", () => {
+            .addEventListener("click", async () => {
                 if (!loadPresets(kind).length) return;
-                if (!window.confirm("保存済みプリセットを全て削除しますか？")) return;
-                if (storePresets(kind, [])) renderPresets(kind);
+                if (!await showConfirm("保存済みプリセットを全て削除しますか？", "全削除する")) return;
+                if (storePresets(kind, [])) {
+                    renderPresets(kind); // 全削除ボタンは無効化されるので名前入力へフォーカスを移す
+                    nameInput.focus();
+                }
             });
+        $(kind === "effect" ? "effectPresetDownloadBtn" : "fieldPresetDownloadBtn")
+            .addEventListener("click", () => downloadPresets(kind));
+        const fileInput = $(kind === "effect" ? "effectPresetFile" : "fieldPresetFile");
+        $(kind === "effect" ? "effectPresetUploadBtn" : "fieldPresetUploadBtn")
+            .addEventListener("click", () => fileInput.click());
+        fileInput.addEventListener("change", async () => {
+            const file = fileInput.files && fileInput.files[0];
+            fileInput.value = ""; // 同じファイルを続けて選んでも発火させる
+            if (file) await uploadPresets(kind, file);
+        });
         renderPresets(kind);
     }
     setupPresets("effect");
@@ -1021,6 +1221,7 @@
     }
     function maybeShowPollingExpiredModal() {
         if (!pollingExpired || grantModalOpen()) return;
+        if (!$("confirmModal").classList.contains("d-none")) return; // 確認モーダル表示中は待つ
         if (!$("disconnectModal").classList.contains("d-none")) return; // 切断モーダルが先
         const modal = $("pollingExpiredModal");
         if (!modal.classList.contains("d-none")) return; // 既に表示中なら重ねない
@@ -1041,6 +1242,7 @@
     // 表示中の接続回復は起こらない（遅延中に回復した場合は表示自体が取り消される）。
     function maybeShowDisconnectModal() {
         if (!disconnectModalPending || grantModalOpen()) return;
+        if (!$("confirmModal").classList.contains("d-none")) return; // 確認モーダル表示中は待つ
         if (!$("pollingExpiredModal").classList.contains("d-none")) return; // 期限モーダル表示中は待つ
         const modal = $("disconnectModal");
         if (!modal.classList.contains("d-none")) return; // 既に表示中なら重ねない

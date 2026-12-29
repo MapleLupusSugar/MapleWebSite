@@ -97,6 +97,8 @@
 .buff-btn-secondary { background: var(--buff-surface); border-color: var(--buff-border); color: var(--buff-ink); }
 .buff-btn-secondary:hover:not(:disabled) { border-color: var(--buff-field); color: var(--buff-field); filter: none; }
 .buff-btn-ghost { background: transparent; color: var(--buff-muted); }
+.buff-back-btn { text-decoration: none; }
+.buff-btn-danger { background: linear-gradient(135deg, #fa5252, #c92a2a); color: #fff; box-shadow: var(--buff-shadow-s); }
 .buff-btn-ghost:hover:not(:disabled) { background: var(--buff-surface-soft); color: var(--buff-ink); filter: none; box-shadow: none; }
 .buff-actions { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
 .buff-actions .buff-btn-primary { padding-inline: 1.6rem; }
@@ -356,6 +358,9 @@ body.buff-modal-open { overflow: hidden; }
 }
 .buff-modal-char { border-top: .4rem solid var(--buff-char); }
 .buff-modal-field { border-top: .4rem solid #0dcaf0; }
+/* 確認モーダルは付与モーダル（z-index:1050）より上、通知ポップアップ（1060）より下 */
+.buff-modal-backdrop-confirm { z-index: 1055; }
+.buff-modal-confirm { max-width: 28rem; }
 /* 付与モーダルはフォーム左・プリセット右の2カラム。幅はプリセット数によらず固定 */
 .buff-modal-grant { max-width: 52rem; }
 .buff-grant-layout { display: flex; align-items: stretch; gap: .85rem; }
@@ -411,6 +416,7 @@ body.buff-modal-open { overflow: hidden; }
 }
 .buff-permanent-switch { padding-bottom: .55rem; font-weight: 600; }
 .buff-modal-footer { display: flex; gap: .55rem; justify-content: flex-end; flex-wrap: wrap; }
+.buff-clear-btn { margin-right: auto; }
 
 /* 付与プリセット（モーダル右側、localStorage保存）。一覧は内部スクロールで、
    個数が増えてもモーダルの大きさは変わらない */
@@ -452,6 +458,7 @@ body.buff-modal-open { overflow: hidden; }
 .buff-preset-save-btn-char { background: var(--buff-char-grad); }
 .buff-preset-save-btn-field { background: var(--buff-field-grad); }
 .buff-preset-clear-btn { color: var(--buff-soon); }
+.buff-preset-io-btn { font-size: .85rem; padding-inline: .4rem; }
 
 /* フィールド範囲プレビュー */
 .buff-field-range { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }

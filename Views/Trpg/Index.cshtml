@@ -5,6 +5,7 @@
 
 <div class="buff-app" id="buffApp" data-battle-id="@ViewData["BattleId"]" data-polling-interval-seconds="@ViewData["PollingIntervalSeconds"]">
     <div class="buff-header">
+        <a class="buff-btn buff-btn-secondary buff-back-btn" asp-controller="Trpg" asp-action="Index"><span aria-hidden="true">←</span>一覧に戻る</a>
         <h1>バフ管理</h1>
         <div class="buff-status">
             <span id="connBadge" class="badge bg-secondary">接続確認中</span>
@@ -102,6 +103,7 @@
                     </div>
                     </div>
                     <div class="buff-modal-footer">
+                        <button id="effectClearBtn" type="button" class="buff-btn buff-btn-ghost buff-clear-btn" title="入力欄を空にする（プリセットは消えない）">クリア</button>
                         <button type="button" class="buff-btn buff-btn-secondary" data-effect-modal-close>キャンセル</button>
                         <button type="submit" class="buff-grant-btn buff-grant-btn-char buff-grant-btn-submit"><span class="buff-grant-btn-icon" aria-hidden="true">✦</span>付与 / 上書き</button>
                     </div>
@@ -113,6 +115,9 @@
                         <input id="effectPresetName" type="text" maxlength="100" class="form-control" placeholder="プリセット名" aria-label="プリセット名" />
                         <button id="effectPresetSaveBtn" type="button" class="buff-btn buff-preset-save-btn buff-preset-save-btn-char">保存</button>
                         <button id="effectPresetClearBtn" type="button" class="buff-btn buff-btn-ghost buff-preset-clear-btn">全削除</button>
+                        <button id="effectPresetDownloadBtn" type="button" class="buff-btn buff-btn-ghost buff-preset-io-btn" title="キャラ効果プリセットをJSONファイルでダウンロード">ダウンロード</button>
+                        <button id="effectPresetUploadBtn" type="button" class="buff-btn buff-btn-ghost buff-preset-io-btn" title="JSONファイルからキャラ効果プリセットを追加">アップロード</button>
+                        <input id="effectPresetFile" type="file" accept=".json,application/json" class="d-none" aria-label="キャラ効果プリセットのJSONファイル" />
                     </div>
                 </aside>
                 </div>
@@ -182,6 +187,7 @@
                         </div>
                     </div>
                     <div class="buff-modal-footer">
+                        <button id="fieldClearBtn" type="button" class="buff-btn buff-btn-ghost buff-clear-btn" title="入力欄を空にする（プリセットは消えない）">クリア</button>
                         <button type="button" class="buff-btn buff-btn-secondary" data-field-modal-close>キャンセル</button>
                         <button type="submit" class="buff-grant-btn buff-grant-btn-field buff-grant-btn-submit"><span class="buff-grant-btn-icon" aria-hidden="true">◎</span>フィールド効果を付与</button>
                     </div>
@@ -193,6 +199,9 @@
                         <input id="fieldPresetName" type="text" maxlength="100" class="form-control" placeholder="プリセット名" aria-label="プリセット名" />
                         <button id="fieldPresetSaveBtn" type="button" class="buff-btn buff-preset-save-btn buff-preset-save-btn-field">保存</button>
                         <button id="fieldPresetClearBtn" type="button" class="buff-btn buff-btn-ghost buff-preset-clear-btn">全削除</button>
+                        <button id="fieldPresetDownloadBtn" type="button" class="buff-btn buff-btn-ghost buff-preset-io-btn" title="フィールド効果プリセットをJSONファイルでダウンロード">ダウンロード</button>
+                        <button id="fieldPresetUploadBtn" type="button" class="buff-btn buff-btn-ghost buff-preset-io-btn" title="JSONファイルからフィールド効果プリセットを追加">アップロード</button>
+                        <input id="fieldPresetFile" type="file" accept=".json,application/json" class="d-none" aria-label="フィールド効果プリセットのJSONファイル" />
                     </div>
                 </aside>
                 </div>
@@ -210,6 +219,21 @@
                 <p id="pollingExpiredModalText" class="mb-3">12時間が経過したため、自動更新を停止しました。再取得すると自動更新を再開します。</p>
                 <div class="buff-modal-footer">
                     <button id="pollingExpiredRefetchBtn" type="button" class="buff-btn buff-btn-primary">⟳ 再取得</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="confirmModal" class="buff-modal-backdrop buff-modal-backdrop-confirm d-none">
+        <div class="buff-modal buff-modal-confirm buff-modal-field" role="alertdialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+            <div class="buff-modal-header buff-modal-header-field">
+                <span class="buff-modal-icon buff-modal-icon-field" aria-hidden="true">⚠</span>
+                <h2 id="confirmModalTitle"></h2>
+            </div>
+            <div class="buff-modal-body">
+                <div class="buff-modal-footer">
+                    <button id="confirmCancelBtn" type="button" class="buff-btn buff-btn-secondary">キャンセル</button>
+                    <button id="confirmOkBtn" type="button" class="buff-btn buff-btn-danger"></button>
                 </div>
             </div>
         </div>
